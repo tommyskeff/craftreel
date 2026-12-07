@@ -1,13 +1,15 @@
 package dev.tommyjs.craftreel.replay.base.actor;
 
 import com.github.retrooper.packetevents.PacketEvents;
+import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerDisplayScoreboard;
-import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerScoreboardObjective;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerResetScore;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerScoreboardObjective.ObjectiveMode;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerScoreboardObjective.RenderType;
-import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerUpdateScore;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerScoreboardObjective;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerUpdateScore.Action;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerUpdateScore;
 import dev.tommyjs.craftreel.protocol.CraftReelProtocol;
 import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveInfo;
 import dev.tommyjs.craftreel.protocol.scoreboard.ScoreboardRenderType;
@@ -93,7 +95,7 @@ public final class ObjectiveActor extends AbstractActor implements Viewable {
         for (String entry : lastScores.keySet()) {
             if (!scores.containsKey(entry)) {
                 for (Player viewer : viewers.online()) {
-                    send(viewer, new WrapperPlayServerUpdateScore(entry, Action.REMOVE_ITEM, name, Optional.empty()));
+                    send(viewer, removeScore(entry));
                 }
             }
         }
@@ -157,6 +159,13 @@ public final class ObjectiveActor extends AbstractActor implements Viewable {
         send(player, new WrapperPlayServerScoreboardObjective(name, ObjectiveMode.REMOVE,
             info != null ? info.displayName() : Component.empty(),
             renderType(info != null ? info.renderType() : ScoreboardRenderType.INTEGER)));
+    }
+
+    private PacketWrapper<?> removeScore(String entry) {
+        if (PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_20_3)) {
+            return new WrapperPlayServerResetScore(entry, name);
+        }
+        return new WrapperPlayServerUpdateScore(entry, Action.REMOVE_ITEM, name, Optional.empty());
     }
 
     private static RenderType renderType(ScoreboardRenderType type) {

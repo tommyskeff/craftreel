@@ -1,8 +1,11 @@
 package dev.tommyjs.craftreelexample;
 
+import dev.tommyjs.craftreel.platform.MinecraftPlatform;
+import dev.tommyjs.craftreel.platform.record.PlayerProfile;
+import dev.tommyjs.craftreel.protocol.scoreboard.ScoreboardRenderType;
+import dev.tommyjs.craftreel.protocol.team.TeamInfo;
 import dev.tommyjs.craftreel.record.MinecraftRecording;
 import dev.tommyjs.craftreel.record.MinecraftRecordingBuilder;
-import dev.tommyjs.reel.recorder.ReelRecorderBuilder;
 import dev.tommyjs.craftreel.record.ObjectiveHandle;
 import dev.tommyjs.craftreel.record.ScoreboardRecorder;
 import dev.tommyjs.craftreel.record.SidebarRecorder;
@@ -12,20 +15,19 @@ import dev.tommyjs.craftreel.record.TeamHandle;
 import dev.tommyjs.craftreel.record.TeamRecorder;
 import dev.tommyjs.craftreel.record.TextRecorder;
 import dev.tommyjs.craftreel.record.WorldRecorder;
-import dev.tommyjs.craftreel.protocol.scoreboard.ScoreboardRenderType;
-import dev.tommyjs.craftreel.protocol.team.TeamInfo;
 import dev.tommyjs.craftreel.replay.LiveMinecraftReplay;
 import dev.tommyjs.craftreel.replay.MinecraftReplay;
 import dev.tommyjs.craftreel.replay.base.BaseResources;
-import dev.tommyjs.reel.scene.SceneResourceManager;
-import dev.tommyjs.reel.storage.live.ReelHeadState;
 import dev.tommyjs.craftreel.util.Identifier;
+import dev.tommyjs.reel.recorder.ReelRecorderBuilder;
+import dev.tommyjs.reel.scene.SceneResourceManager;
+import dev.tommyjs.reel.storage.live.LocalLiveReel;
+import dev.tommyjs.reel.storage.live.ReelHeadState;
+import dev.tommyjs.reel.storage.writer.LayerStrategy;
+import dev.tommyjs.reel.storage.writer.ReelWriterBuilder;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
-import dev.tommyjs.reel.storage.live.LocalLiveReel;
-import dev.tommyjs.reel.storage.writer.LayerStrategy;
-import dev.tommyjs.reel.storage.writer.ReelWriterBuilder;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
@@ -350,11 +352,11 @@ public class CraftReelExamplePlugin extends JavaPlugin implements Listener {
             Component.text("Recorded by " + player.getName(), NamedTextColor.GRAY));
 
         TabListRecorder tabListRecorder = TabListRecorder.attachDefault(recording);
-        String[] recorderSkin = extractSkin(player);
+        PlayerProfile recorderProfile = MinecraftPlatform.get().record().readProfile(player);
         Component recorderDisplay = Component.text("[TARGET] ", NamedTextColor.YELLOW)
             .append(Component.text(player.getName(), NamedTextColor.RED));
         tabListRecorder.recordTabEntry(UUID.randomUUID(), player.getName(),
-            recorderSkin == null ? null : recorderSkin[0], recorderSkin == null ? null : recorderSkin[1],
+            recorderProfile.skinValue(), recorderProfile.skinSignature(),
             recorderDisplay, 10, 0);
 
         tabListRecorder.recordTabEntry(UUID.randomUUID(), "Notch", null, null,
@@ -398,37 +400,6 @@ public class CraftReelExamplePlugin extends JavaPlugin implements Listener {
         });
 
         return recording;
-    }
-
-    private static UUID extractProfileId(Player player) {
-        try {
-            Object handle = player.getClass().getMethod("getHandle").invoke(player);
-            Object profile = handle.getClass().getMethod("getProfile").invoke(handle);
-            Object id = profile.getClass().getMethod("getId").invoke(profile);
-            if (id instanceof UUID uuid) {
-                return uuid;
-            }
-        } catch (ReflectiveOperationException | RuntimeException ignored) {
-        }
-
-        return player.getUniqueId();
-    }
-
-    private static String[] extractSkin(Player player) {
-        try {
-            Object handle = player.getClass().getMethod("getHandle").invoke(player);
-            Object profile = handle.getClass().getMethod("getProfile").invoke(handle);
-            Object properties = profile.getClass().getMethod("getProperties").invoke(profile);
-            Object textures = properties.getClass().getMethod("get", Object.class).invoke(properties, "textures");
-            for (Object property : (Iterable<?>) textures) {
-                String value = (String) property.getClass().getMethod("getValue").invoke(property);
-                String signature = (String) property.getClass().getMethod("getSignature").invoke(property);
-                return new String[]{value, signature};
-            }
-        } catch (ReflectiveOperationException | RuntimeException ignored) {
-        }
-
-        return null;
     }
 
     @EventHandler

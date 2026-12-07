@@ -2,28 +2,26 @@ package dev.tommyjs.craftreel.replay.base.actor;
 
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.protocol.entity.data.EntityData;
-import com.github.retrooper.packetevents.protocol.entity.data.EntityDataType;
-import com.github.retrooper.packetevents.protocol.entity.data.EntityDataTypes;
-import com.github.retrooper.packetevents.protocol.item.type.ItemTypes;
 import com.github.retrooper.packetevents.protocol.player.Equipment;
 import com.github.retrooper.packetevents.protocol.player.EquipmentSlot;
 import com.github.retrooper.packetevents.util.Vector3d;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerCollectItem;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityAnimation;
-import dev.tommyjs.craftreel.util.Identifier;
+import dev.tommyjs.craftreel.platform.MinecraftPlatform;
 import dev.tommyjs.craftreel.protocol.CraftReelProtocol;
-import dev.tommyjs.craftreel.replay.base.BaseResources;
-import dev.tommyjs.craftreel.replay.reference.WorldContext;
 import dev.tommyjs.craftreel.protocol.entity.EntityAnimationType;
 import dev.tommyjs.craftreel.protocol.entity.EntityCollect;
 import dev.tommyjs.craftreel.protocol.entity.EntityEquipment;
 import dev.tommyjs.craftreel.protocol.entity.EntityMetadata;
-import dev.tommyjs.craftreel.protocol.item.ItemStack;
 import dev.tommyjs.craftreel.protocol.entity.EntityMetadataValue;
-import dev.tommyjs.dynworld.entity.EntityPose;
-import dev.tommyjs.dynworld.entity.EntityTracker;
-import dev.tommyjs.dynworld.entity.PlayerEntity;
-import dev.tommyjs.dynworld.entity.VirtualEntity;
+import dev.tommyjs.craftreel.protocol.item.ItemStack;
+import dev.tommyjs.craftreel.replay.base.BaseResources;
+import dev.tommyjs.craftreel.replay.entity.EntityPose;
+import dev.tommyjs.craftreel.replay.entity.EntityTracker;
+import dev.tommyjs.craftreel.replay.entity.PlayerEntity;
+import dev.tommyjs.craftreel.replay.entity.VirtualEntity;
+import dev.tommyjs.craftreel.replay.reference.WorldContext;
+import dev.tommyjs.craftreel.util.Identifier;
 import dev.tommyjs.reel.scene.AbstractActor;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -222,31 +220,11 @@ public abstract class AbstractTrackedActor extends AbstractActor {
     }
 
     private static List<EntityData<?>> toEntityData(EntityMetadata state) {
-        List<EntityData<?>> list = new ArrayList<>();
-        for (Map.Entry<Integer, EntityMetadataValue> entry : state.values().entrySet()) {
-            EntityMetadataValue value = entry.getValue();
-            list.add(new EntityData(entry.getKey(), dataType(value.type()), dataValue(value)));
+        List<byte[]> entries = new ArrayList<>(state.values().size());
+        for (EntityMetadataValue value : state.values().values()) {
+            entries.add(value.entry());
         }
-        return list;
-    }
-
-    private static EntityDataType<?> dataType(EntityMetadataValue.Type type) {
-        return switch (type) {
-            case BYTE -> EntityDataTypes.BYTE;
-            case SHORT -> EntityDataTypes.SHORT;
-            case INT -> EntityDataTypes.INT;
-            case FLOAT -> EntityDataTypes.FLOAT;
-            case STRING -> EntityDataTypes.STRING;
-            case BOOLEAN -> EntityDataTypes.BOOLEAN;
-            case ITEMSTACK -> EntityDataTypes.ITEMSTACK;
-        };
-    }
-
-    private static Object dataValue(EntityMetadataValue value) {
-        if (value.type() == EntityMetadataValue.Type.ITEMSTACK) {
-            return toItem((ItemStack) value.value());
-        }
-        return value.value();
+        return MinecraftPlatform.get().replay().entityData(entries);
     }
 
     private static List<Equipment> toEquipment(EntityEquipment state) {
@@ -261,15 +239,7 @@ public abstract class AbstractTrackedActor extends AbstractActor {
         if (item.isEmpty()) {
             return com.github.retrooper.packetevents.protocol.item.ItemStack.EMPTY;
         }
-        com.github.retrooper.packetevents.protocol.item.ItemStack.Builder builder =
-            com.github.retrooper.packetevents.protocol.item.ItemStack.builder()
-                .type(ItemTypes.getById(PacketEvents.getAPI().getServerManager().getVersion().toClientVersion(), item.id()))
-                .amount(item.amount())
-                .legacyData(item.data());
-        if (item.nbt() != null) {
-            builder.nbt(item.nbt());
-        }
-        return builder.build();
+        return MinecraftPlatform.get().replay().packetItem(item.nbt());
     }
 
 }

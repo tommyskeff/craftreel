@@ -7,6 +7,8 @@ import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientInteractEntity;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerCamera;
+import dev.tommyjs.craftreel.platform.MinecraftPlatform;
+import dev.tommyjs.craftreel.platform.replay.UiSound;
 import dev.tommyjs.craftreel.replay.base.BaseResources;
 import dev.tommyjs.craftreel.replay.event.PlayerJoinReplayEvent;
 import dev.tommyjs.craftreel.replay.event.PlayerLeaveReplayEvent;
@@ -17,7 +19,6 @@ import dev.tommyjs.reel.scene.SceneHandlerContext;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
-import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -194,7 +195,7 @@ public class SpectatorNavigationHandler extends ReplayHandler {
         List<ReplayPlayer> targets = targets();
         if (targets.isEmpty()) {
             viewer.sendMessage(ChatColor.RED + "There is nobody to spectate yet.");
-            playSound(viewer, Sound.ENDERMAN_TELEPORT, 0.5F);
+            playSound(viewer, UiSound.TELEPORT, 0.5F);
             return;
         }
 
@@ -225,7 +226,7 @@ public class SpectatorNavigationHandler extends ReplayHandler {
         teleportTo(viewer, player);
         viewer.sendMessage(ChatColor.GREEN + "Teleported to " + ChatColor.WHITE + player.name()
             + ChatColor.GREEN + ". " + ChatColor.GRAY + "Right-click them to see their view.");
-        playSound(viewer, Sound.CLICK, 2F);
+        playSound(viewer, UiSound.CLICK, 2F);
     }
 
     private void teleportTo(Player viewer, ReplayPlayer player) {
@@ -281,7 +282,7 @@ public class SpectatorNavigationHandler extends ReplayHandler {
         if (target == null) {
             stopFollowing(viewer);
             viewer.sendMessage(ChatColor.YELLOW + "Stopped following.");
-            playSound(viewer, Sound.CLICK, 1F);
+            playSound(viewer, UiSound.CLICK, 1F);
             return;
         }
 
@@ -298,7 +299,7 @@ public class SpectatorNavigationHandler extends ReplayHandler {
         fireCameraChange(viewer, player);
         viewer.sendMessage(ChatColor.GREEN + "Now following " + ChatColor.WHITE + player.name()
             + ChatColor.GREEN + ". " + ChatColor.GRAY + "Sneak to return to the free camera.");
-        playSound(viewer, Sound.CLICK, 2F);
+        playSound(viewer, UiSound.CLICK, 2F);
     }
 
     protected void watch(Player viewer, int entityId) {
@@ -342,7 +343,7 @@ public class SpectatorNavigationHandler extends ReplayHandler {
 
         menus.put(viewer.getUniqueId(), new OpenMenu(inventory, slots));
         viewer.openInventory(inventory);
-        playSound(viewer, Sound.CHEST_OPEN, 1F);
+        playSound(viewer, UiSound.OPEN_MENU, 1F);
     }
 
     public void giveCompass(Player viewer) {
@@ -430,8 +431,8 @@ public class SpectatorNavigationHandler extends ReplayHandler {
         return false;
     }
 
-    protected void playSound(Player viewer, Sound sound, float pitch) {
-        viewer.playSound(viewer.getLocation(), sound, 1F, pitch);
+    protected void playSound(Player viewer, UiSound sound, float pitch) {
+        MinecraftPlatform.get().replay().playUiSound(viewer, sound, pitch);
     }
 
     private final class InteractListener extends PacketListenerAbstract {

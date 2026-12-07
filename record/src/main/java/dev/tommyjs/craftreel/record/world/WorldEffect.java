@@ -1,16 +1,16 @@
 package dev.tommyjs.craftreel.record.world;
 
+import dev.tommyjs.craftreel.platform.record.WorldListener;
 import dev.tommyjs.craftreel.protocol.CraftReelProtocol;
+import dev.tommyjs.craftreel.protocol.block.BlockBreakProgress;
 import dev.tommyjs.craftreel.protocol.world.ExplosionEvent;
 import dev.tommyjs.craftreel.protocol.world.ParticleEvent;
 import dev.tommyjs.craftreel.protocol.world.SoundEvent;
-import dev.tommyjs.craftreel.protocol.block.BlockBreakProgress;
 import dev.tommyjs.craftreel.protocol.world.WorldEvent;
-import dev.tommyjs.craftreel.record.nms.NmsAccess;
-import dev.tommyjs.craftreel.record.nms.WorldAccessListener;
 import dev.tommyjs.reel.recorder.EntityRecorder;
+import org.jetbrains.annotations.NotNull;
 
-public final class WorldEffect implements WorldAccessListener {
+public final class WorldEffect implements WorldListener {
 
     private static final String SILENT_SOUND = "none";
 
@@ -21,7 +21,7 @@ public final class WorldEffect implements WorldAccessListener {
     }
 
     @Override
-    public void onSound(String sound, double x, double y, double z, float volume, float pitch) {
+    public void onSound(@NotNull String sound, double x, double y, double z, float volume, float pitch) {
         if (sound == null || sound.isEmpty() || sound.equals(SILENT_SOUND)) {
             return;
         }
@@ -29,16 +29,8 @@ public final class WorldEffect implements WorldAccessListener {
     }
 
     @Override
-    public void onParticle(int particleId, boolean longDistance, double x, double y, double z,
-                           double offsetX, double offsetY, double offsetZ, int[] data) {
-        recordParticle(particleName(NmsAccess.particleName(particleId), data), x, y, z,
-            (float) offsetX, (float) offsetY, (float) offsetZ, 1f, 0);
-    }
-
-    public void recordParticle(String particle, double x, double y, double z,
-                               float offsetX, float offsetY, float offsetZ, float speed, int count) {
-        recorder.recordEvent(CraftReelProtocol.Tracks.PARTICLE,
-            new ParticleEvent(particle, x, y, z, offsetX, offsetY, offsetZ, speed, count));
+    public void onParticle(@NotNull ParticleEvent particle) {
+        recorder.recordEvent(CraftReelProtocol.Tracks.PARTICLE, particle);
     }
 
     @Override
@@ -54,17 +46,6 @@ public final class WorldEffect implements WorldAccessListener {
 
     public void recordExplosion(double x, double y, double z, float strength) {
         recorder.recordEvent(CraftReelProtocol.Tracks.EXPLOSION, new ExplosionEvent(x, y, z, strength));
-    }
-
-    private static String particleName(String name, int[] data) {
-        if (data == null || data.length == 0 || !name.endsWith("_")) {
-            return name;
-        }
-        StringBuilder builder = new StringBuilder(name.substring(0, name.length() - 1));
-        for (int value : data) {
-            builder.append('_').append(value);
-        }
-        return builder.toString();
     }
 
 }

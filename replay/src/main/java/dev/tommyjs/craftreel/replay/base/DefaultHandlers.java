@@ -1,24 +1,25 @@
 package dev.tommyjs.craftreel.replay.base;
 
-import dev.tommyjs.craftreel.replay.base.actor.*;
-import dev.tommyjs.craftreel.replay.base.handler.WorldTickHandler;
-import dev.tommyjs.craftreel.replay.base.handler.WorldFreezeHandler;
-import dev.tommyjs.craftreel.replay.base.handler.DefaultContextSpectatorHandler;
-import dev.tommyjs.craftreel.replay.base.handler.SpectatorWorldSelectionHandler;
-import dev.tommyjs.craftreel.replay.base.handler.SpectatorProtectionHandler;
-import dev.tommyjs.craftreel.replay.base.handler.SpectatorVoidHandler;
-import dev.tommyjs.craftreel.replay.base.handler.SpectatorIsolationHandler;
-import dev.tommyjs.craftreel.replay.base.handler.SpectatorRegistryHandler;
-import dev.tommyjs.craftreel.replay.base.handler.SpectatorTrackerFlushHandler;
-import dev.tommyjs.craftreel.replay.base.handler.controls.ReplayControlsHandler;
-import dev.tommyjs.craftreel.replay.base.handler.navigation.SpectatorNavigationHandler;
-import dev.tommyjs.reel.scene.ActorHandler;
-import dev.tommyjs.reel.scene.SceneHandler;
 import dev.tommyjs.craftreel.protocol.CraftReelProtocol.Entities;
 import dev.tommyjs.craftreel.protocol.CraftReelProtocol.Tracks;
 import dev.tommyjs.craftreel.protocol.scoreboard.ScoreboardMeta;
 import dev.tommyjs.craftreel.protocol.tab.TabListMeta;
 import dev.tommyjs.craftreel.protocol.team.TeamsMeta;
+import dev.tommyjs.craftreel.replay.base.actor.*;
+import dev.tommyjs.craftreel.replay.base.handler.DefaultContextSpectatorHandler;
+import dev.tommyjs.craftreel.replay.base.handler.RecordingVersionHandler;
+import dev.tommyjs.craftreel.replay.base.handler.SpectatorIsolationHandler;
+import dev.tommyjs.craftreel.replay.base.handler.SpectatorProtectionHandler;
+import dev.tommyjs.craftreel.replay.base.handler.SpectatorRegistryHandler;
+import dev.tommyjs.craftreel.replay.base.handler.SpectatorTrackerFlushHandler;
+import dev.tommyjs.craftreel.replay.base.handler.SpectatorVoidHandler;
+import dev.tommyjs.craftreel.replay.base.handler.SpectatorWorldSelectionHandler;
+import dev.tommyjs.craftreel.replay.base.handler.WorldFreezeHandler;
+import dev.tommyjs.craftreel.replay.base.handler.WorldTickHandler;
+import dev.tommyjs.craftreel.replay.base.handler.controls.ReplayControlsHandler;
+import dev.tommyjs.craftreel.replay.base.handler.navigation.SpectatorNavigationHandler;
+import dev.tommyjs.reel.scene.ActorHandler;
+import dev.tommyjs.reel.scene.SceneHandler;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,7 +34,9 @@ public final class DefaultHandlers {
 
     public static List<SceneHandler> scene() {
         return List.of(
-        ActorHandler.create(Entities.WORLD, WorldActor::new).provides(BaseResources.WORLD),
+        new RecordingVersionHandler(),
+        ActorHandler.create(Entities.WORLD, WorldActor::new).consumes(BaseResources.RECORDING)
+            .provides(BaseResources.WORLD),
         ActorHandler.create(Entities.CHUNK_SECTION, ChunkSectionActor::new).consumes(BaseResources.WORLD),
         ActorHandler.create(Entities.SIDEBAR, SidebarActor::new).provides(BaseResources.SIDEBAR),
         ActorHandler.create(Entities.TAB_HEADER, TabHeaderActor::new).provides(BaseResources.TAB_HEADER),

@@ -1,15 +1,13 @@
 package dev.tommyjs.craftreel.replay.base.handler.controls;
 
-import com.mojang.authlib.GameProfile;
-import com.mojang.authlib.properties.Property;
+import dev.tommyjs.craftreel.platform.MinecraftPlatform;
+import dev.tommyjs.craftreel.platform.replay.UiItem;
 import org.bukkit.ChatColor;
-import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.inventory.meta.SkullMeta;
 import org.jetbrains.annotations.Nullable;
 
-import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.UUID;
@@ -75,13 +73,13 @@ public final class ReplayControls {
 
     public static ItemStack playPause(boolean paused) {
 
-        ItemStack item = new ItemStack(Material.INK_SACK, 1, (short) (paused ? 8 : 10));
+        ItemStack item = MinecraftPlatform.get().replay().uiItem(paused ? UiItem.PLAY : UiItem.PAUSE);
         String name = paused ? ChatColor.AQUA + "Play" : ChatColor.AQUA + "Pause";
         return named(item, name, ChatColor.GRAY + (paused ? "Click to play" : "Click to pause"));
     }
 
     public static ItemStack live() {
-        return named(new ItemStack(Material.INK_SACK, 1, (short) 1), ChatColor.AQUA + "Live",
+        return named(MinecraftPlatform.get().replay().uiItem(UiItem.LIVE), ChatColor.AQUA + "Live",
             ChatColor.GRAY + "Click to jump back to live");
     }
 
@@ -98,23 +96,9 @@ public final class ReplayControls {
     }
 
     private static ItemStack skull(String texture, String name, String... lore) {
-        ItemStack item = new ItemStack(Material.SKULL_ITEM, 1, (short) 3);
-        SkullMeta meta = (SkullMeta) item.getItemMeta();
-
-        GameProfile profile = new GameProfile(UUID.randomUUID(), null);
         String json = "{\"textures\":{\"SKIN\":{\"url\":\"http://textures.minecraft.net/texture/" + texture + "\"}}}";
-        String encoded = Base64.getEncoder().encodeToString(json.getBytes());
-        profile.getProperties().put("textures", new Property("textures", encoded));
-
-        try {
-            Field field = meta.getClass().getDeclaredField("profile");
-            field.setAccessible(true);
-            field.set(meta, profile);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Failed to apply skull texture", e);
-        }
-
-        item.setItemMeta(meta);
+        String encoded = Base64.getEncoder().encodeToString(json.getBytes(StandardCharsets.UTF_8));
+        ItemStack item = MinecraftPlatform.get().replay().playerHead(UUID.randomUUID(), null, encoded, null);
         return named(item, name, lore);
     }
 

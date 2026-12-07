@@ -1,13 +1,17 @@
 package dev.tommyjs.craftreel.replay.base.actor;
 
 import com.github.retrooper.packetevents.PacketEvents;
+import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.protocol.player.GameMode;
 import com.github.retrooper.packetevents.protocol.player.TextureProperty;
 import com.github.retrooper.packetevents.protocol.player.UserProfile;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;
-import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerInfo;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerInfo.Action;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerInfo.PlayerData;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerInfo;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerInfoRemove;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerInfoUpdate.PlayerInfo;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerInfoUpdate;
 import dev.tommyjs.craftreel.protocol.CraftReelProtocol;
 import dev.tommyjs.craftreel.protocol.tab.TabEntryState;
 import dev.tommyjs.craftreel.replay.ViewerHandover;
@@ -22,6 +26,7 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
 import java.nio.charset.StandardCharsets;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -142,13 +147,44 @@ public final class TabEntryActor extends AbstractActor implements Viewable {
     }
 
     private void hide(Player player) {
+        if (modern()) {
+            send(player, new WrapperPlayServerPlayerInfoRemove(profile.getUUID()));
+            return;
+        }
         send(player, new WrapperPlayServerPlayerInfo(Action.REMOVE_PLAYER,
             List.of(new PlayerData(null, profile, GameMode.SURVIVAL, 0))));
     }
 
-    private WrapperPlayServerPlayerInfo packet(Action action) {
+    private PacketWrapper<?> packet(Action action) {
+        if (modern()) {
+            return new WrapperPlayServerPlayerInfoUpdate(modernActions(action), new PlayerInfo(profile, true,
+                state.latency(), gameMode(state.gameMode()), state.displayName(), null, 0, true));
+        }
         return new WrapperPlayServerPlayerInfo(action, List.of(new PlayerData(
             state.displayName(), profile, gameMode(state.gameMode()), state.latency())));
+    }
+
+    private static EnumSet<WrapperPlayServerPlayerInfoUpdate.Action> modernActions(Action action) {
+        return switch (action) {
+            case ADD_PLAYER -> {
+                EnumSet<WrapperPlayServerPlayerInfoUpdate.Action> actions = EnumSet.of(
+                    WrapperPlayServerPlayerInfoUpdate.Action.ADD_PLAYER, WrapperPlayServerPlayerInfoUpdate.Action.UPDATE_LISTED,
+                    WrapperPlayServerPlayerInfoUpdate.Action.UPDATE_GAME_MODE, WrapperPlayServerPlayerInfoUpdate.Action.UPDATE_LATENCY,
+                    WrapperPlayServerPlayerInfoUpdate.Action.UPDATE_DISPLAY_NAME);
+                if (PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_21_4)) {
+                    actions.add(WrapperPlayServerPlayerInfoUpdate.Action.UPDATE_HAT);
+                }
+                yield actions;
+            }
+            case UPDATE_GAME_MODE -> EnumSet.of(WrapperPlayServerPlayerInfoUpdate.Action.UPDATE_GAME_MODE);
+            case UPDATE_LATENCY -> EnumSet.of(WrapperPlayServerPlayerInfoUpdate.Action.UPDATE_LATENCY);
+            case UPDATE_DISPLAY_NAME -> EnumSet.of(WrapperPlayServerPlayerInfoUpdate.Action.UPDATE_DISPLAY_NAME);
+            case REMOVE_PLAYER -> throw new IllegalArgumentException("players are removed with a separate packet");
+        };
+    }
+
+    private static boolean modern() {
+        return PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_19_3);
     }
 
     private static GameMode gameMode(int id) {

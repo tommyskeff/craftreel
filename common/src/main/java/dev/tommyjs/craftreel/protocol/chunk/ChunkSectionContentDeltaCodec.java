@@ -1,6 +1,6 @@
 package dev.tommyjs.craftreel.protocol.chunk;
 
-import dev.tommyjs.craftreel.protocol.block.BlockState;
+import dev.tommyjs.craftreel.util.ByteBufUtil;
 import dev.tommyjs.reel.track.codec.Codec;
 import io.netty.buffer.ByteBuf;
 import org.jetbrains.annotations.NotNull;
@@ -11,15 +11,13 @@ public class ChunkSectionContentDeltaCodec implements Codec<ChunkSectionContentD
         buffer.writeInt(singleBlockDelta.x());
         buffer.writeInt(singleBlockDelta.y());
         buffer.writeInt(singleBlockDelta.z());
-        buffer.writeShort(singleBlockDelta.before().id());
-        buffer.writeByte(singleBlockDelta.before().data());
-        buffer.writeShort(singleBlockDelta.after().id());
-        buffer.writeByte(singleBlockDelta.after().data());
+        ByteBufUtil.writeVarInt(buffer, singleBlockDelta.before());
+        ByteBufUtil.writeVarInt(buffer, singleBlockDelta.after());
     }
 
     private static @NotNull ChunkSectionContentDelta.BlockDelta decodeBlock(@NotNull ByteBuf buffer) {
         return new ChunkSectionContentDelta.BlockDelta(buffer.readInt(), buffer.readInt(), buffer.readInt(),
-            BlockState.of(buffer.readShort(), buffer.readByte()), BlockState.of(buffer.readShort(), buffer.readByte()));
+            ByteBufUtil.readVarInt(buffer), ByteBufUtil.readVarInt(buffer));
     }
 
     @Override

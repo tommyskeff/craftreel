@@ -1,12 +1,13 @@
 package dev.tommyjs.craftreel.replay.base;
 
+import dev.tommyjs.craftreel.protocol.recording.RecordingMeta;
 import dev.tommyjs.craftreel.replay.handler.SpectatorRegistry;
-import dev.tommyjs.craftreel.util.Identifier;
 import dev.tommyjs.craftreel.replay.reference.ContextGroup;
-import dev.tommyjs.craftreel.replay.reference.Viewable;
 import dev.tommyjs.craftreel.replay.reference.ReplayPlayer;
+import dev.tommyjs.craftreel.replay.reference.Viewable;
 import dev.tommyjs.craftreel.replay.reference.ViewerContext;
 import dev.tommyjs.craftreel.replay.reference.WorldContext;
+import dev.tommyjs.craftreel.util.Identifier;
 import dev.tommyjs.reel.scene.SceneResourceKey;
 
 import java.util.UUID;
@@ -14,6 +15,7 @@ import java.util.function.IntSupplier;
 
 public final class BaseResources {
 
+    public static final SceneResourceKey<String, RecordingMeta> RECORDING = SceneResourceKey.of("recording");
     public static final SceneResourceKey<Identifier, WorldContext> WORLD = SceneResourceKey.of("world");
     public static final SceneResourceKey<Identifier, ViewerContext> SIDEBAR = SceneResourceKey.of("sidebar");
     public static final SceneResourceKey<Identifier, ViewerContext> TAB_HEADER = SceneResourceKey.of("tab_header");

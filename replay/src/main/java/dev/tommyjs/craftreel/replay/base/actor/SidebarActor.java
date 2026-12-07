@@ -1,14 +1,13 @@
 package dev.tommyjs.craftreel.replay.base.actor;
 
-import dev.tommyjs.craftreel.util.Identifier;
 import dev.tommyjs.craftreel.protocol.CraftReelProtocol;
-import dev.tommyjs.reel.scene.AbstractActor;
 import dev.tommyjs.craftreel.replay.ViewerHandover;
 import dev.tommyjs.craftreel.replay.base.BaseResources;
 import dev.tommyjs.craftreel.replay.base.ViewerContexts;
 import dev.tommyjs.craftreel.replay.handler.SpectatorRegistry;
 import dev.tommyjs.craftreel.replay.reference.ViewerContext;
-import fr.mrmicky.fastboard.FastBoard;
+import dev.tommyjs.craftreel.util.Identifier;
+import dev.tommyjs.reel.scene.AbstractActor;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
@@ -27,7 +26,7 @@ public class SidebarActor extends AbstractActor implements ViewerContext {
     private Identifier id;
     private boolean published;
     private List<Component> content = new ArrayList<>();
-    private final Map<UUID, FastBoard> boards = new LinkedHashMap<>();
+    private final Map<UUID, SidebarBoard> boards = new LinkedHashMap<>();
 
     @Override
     protected void configure() {
@@ -50,7 +49,7 @@ public class SidebarActor extends AbstractActor implements ViewerContext {
                 }
                 scene.getResourceManager().unpublish(BaseResources.SIDEBAR, id);
             }
-            for (FastBoard board : boards.values()) {
+            for (SidebarBoard board : boards.values()) {
                 board.delete();
             }
             boards.clear();
@@ -65,13 +64,13 @@ public class SidebarActor extends AbstractActor implements ViewerContext {
     @Override
     public void addViewer(@NotNull Player player) {
         ViewerContexts.makeExclusive(scene.getResourceManager(), BaseResources.SIDEBAR, this, player);
-        FastBoard board = boards.computeIfAbsent(player.getUniqueId(), id -> new FastBoard(player));
+        SidebarBoard board = boards.computeIfAbsent(player.getUniqueId(), id -> SidebarBoard.create(player));
         paint(board);
     }
 
     @Override
     public void removeViewer(@NotNull Player player) {
-        FastBoard board = boards.remove(player.getUniqueId());
+        SidebarBoard board = boards.remove(player.getUniqueId());
         if (board != null) {
             board.delete();
         }
@@ -79,7 +78,7 @@ public class SidebarActor extends AbstractActor implements ViewerContext {
 
     @Override
     public void handOff(@NotNull Player player, @NotNull ViewerHandover handover) {
-        FastBoard board = boards.remove(player.getUniqueId());
+        SidebarBoard board = boards.remove(player.getUniqueId());
         if (board != null) {
             handover.hold(SidebarActor.class, board, board::delete);
         }
@@ -87,7 +86,7 @@ public class SidebarActor extends AbstractActor implements ViewerContext {
 
     @Override
     public void takeOver(@NotNull Player player, @NotNull ViewerHandover handover) {
-        FastBoard board = handover.take(SidebarActor.class, FastBoard.class);
+        SidebarBoard board = handover.take(SidebarActor.class, SidebarBoard.class);
         if (board == null || board.isDeleted()) {
             addViewer(player);
             return;
@@ -98,10 +97,10 @@ public class SidebarActor extends AbstractActor implements ViewerContext {
     }
 
     private void refreshBoards() {
-        Iterator<Map.Entry<UUID, FastBoard>> it = boards.entrySet().iterator();
+        Iterator<Map.Entry<UUID, SidebarBoard>> it = boards.entrySet().iterator();
         while (it.hasNext()) {
-            Map.Entry<UUID, FastBoard> entry = it.next();
-            FastBoard board = entry.getValue();
+            Map.Entry<UUID, SidebarBoard> entry = it.next();
+            SidebarBoard board = entry.getValue();
             Player player = Bukkit.getPlayer(entry.getKey());
             if (player == null || !player.isOnline() || board.isDeleted()) {
                 board.delete();
@@ -112,12 +111,11 @@ public class SidebarActor extends AbstractActor implements ViewerContext {
         }
     }
 
-    private void paint(FastBoard board) {
+    private void paint(SidebarBoard board) {
         if (board.isDeleted()) {
             return;
         }
-        board.updateTitle(title(content));
-        board.updateLines(render(content));
+        board.update(title(content), render(content));
     }
 
     protected @NotNull String title(@NotNull List<Component> content) {

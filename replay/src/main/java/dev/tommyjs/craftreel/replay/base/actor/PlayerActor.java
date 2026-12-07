@@ -5,11 +5,11 @@ import com.github.retrooper.packetevents.protocol.player.UserProfile;
 import dev.tommyjs.craftreel.protocol.CraftReelProtocol;
 import dev.tommyjs.craftreel.protocol.entity.PlayerMeta;
 import dev.tommyjs.craftreel.replay.base.BaseResources;
+import dev.tommyjs.craftreel.replay.entity.EntityPose;
+import dev.tommyjs.craftreel.replay.entity.PlayerEntity;
+import dev.tommyjs.craftreel.replay.entity.VirtualEntity;
 import dev.tommyjs.craftreel.replay.reference.ReplayPlayer;
 import dev.tommyjs.craftreel.replay.reference.WorldContext;
-import dev.tommyjs.dynworld.entity.EntityPose;
-import dev.tommyjs.dynworld.entity.PlayerEntity;
-import dev.tommyjs.dynworld.entity.VirtualEntity;
 import org.bukkit.Location;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -108,7 +108,7 @@ public class PlayerActor extends AbstractTrackedActor {
             }
 
             EntityPose pose = pose();
-            return new Location(world.world().getBukkitWorld(), pose.x(), pose.y(), pose.z(),
+            return new Location(world.world().bukkitWorld(), pose.x(), pose.y(), pose.z(),
                 pose.yaw(), pose.pitch());
         }
 

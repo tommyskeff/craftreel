@@ -12,11 +12,11 @@ public class ChunkSectionContentModel implements TrackModel<ChunkSectionContent,
     @Override
     public @NotNull ChunkSectionContent applyDelta(@NotNull ChunkSectionContent state, @NotNull ChunkSectionContentDelta delta) {
         if (delta instanceof ChunkSectionContentDelta.BlockDelta singleBlockDelta) {
-            setBlock(state.section(), singleBlockDelta);
+            setBlock(state.states(), singleBlockDelta);
             return state;
         } else if (delta instanceof ChunkSectionContentDelta.MultiBlockDelta multiBlockDelta) {
             for (ChunkSectionContentDelta.BlockDelta blockDelta : multiBlockDelta.blocks()) {
-                setBlock(state.section(), blockDelta);
+                setBlock(state.states(), blockDelta);
             }
             return state;
         } else {
@@ -24,13 +24,13 @@ public class ChunkSectionContentModel implements TrackModel<ChunkSectionContent,
         }
     }
 
-    private static void setBlock(char[] section, ChunkSectionContentDelta.BlockDelta block) {
-        section[ChunkSectionContent.index(block.x(), block.y(), block.z())] = (char) block.after().getSectionId();
+    private static void setBlock(int[] states, ChunkSectionContentDelta.BlockDelta block) {
+        states[ChunkSectionContent.index(block.x(), block.y(), block.z())] = block.after();
     }
 
     @Override
     public @NotNull ChunkSectionContent cloneState(@NotNull ChunkSectionContent state) {
-        return new ChunkSectionContent(state.section().clone());
+        return new ChunkSectionContent(state.states().clone());
     }
 
     @Override
