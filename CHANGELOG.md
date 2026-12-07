@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.1](https://github.com/tommyskeff/craftreel/compare/0.10.0...0.10.1) (2026-12-07)
+
+
+### Features
+
+* **converter:** convert reels from code with your own tracks ([#38](https://github.com/tommyskeff/craftreel/issues/38)) ([30d78e7](https://github.com/tommyskeff/craftreel/commit/30d78e79f9536a533d7a0f2a0f4208d7be927a12))
+
+
+### Bug Fixes
+
+* **replay:** show entities while paused and clamp the world border ([#41](https://github.com/tommyskeff/craftreel/issues/41)) ([faf8838](https://github.com/tommyskeff/craftreel/commit/faf883823b31c1f41a797f5ff9f5351746353b86))
+
 ## [0.10.0](https://github.com/tommyskeff/craftreel/compare/0.9.0...0.10.0) (2026-12-07)
 
 
