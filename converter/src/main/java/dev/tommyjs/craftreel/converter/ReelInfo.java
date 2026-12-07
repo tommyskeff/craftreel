@@ -22,7 +22,7 @@ public record ReelInfo(@NotNull SourceReel source, @NotNull Map<String, Integer>
 
     public static @NotNull ReelInfo read(@NotNull Path path) throws IOException {
         PacketEventsRuntime.start();
-        SourceReel source = SourceReel.open(path);
+        SourceReel source = SourceReel.open(path, ReelRegistries.DEFAULT);
         Map<String, Integer> entityTypes = new TreeMap<>();
         Map<String, Integer> minecraftEntityTypes = new TreeMap<>();
         Set<Long> seen = new HashSet<>();

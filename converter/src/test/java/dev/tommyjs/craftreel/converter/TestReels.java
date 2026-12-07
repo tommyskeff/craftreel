@@ -68,11 +68,11 @@ final class TestReels {
     }
 
     static void writeLegacy09(Path file) throws IOException {
-        writeLegacy(file, ReelRegistries.legacy(), false);
+        writeLegacy(file, ReelRegistries.DEFAULT.legacy(), false);
     }
 
     static void writeLegacy18(Path file) throws IOException {
-        writeLegacy(file, ReelRegistries.current(), true);
+        writeLegacy(file, ReelRegistries.DEFAULT.current(), true);
     }
 
     static void writeModern(Path file, String sound) throws IOException {
@@ -92,7 +92,7 @@ final class TestReels {
         metadata.put(6, modernEntry(new EntityData<>(6, EntityDataTypes.ENTITY_POSE, EntityPose.CROUCHING)));
         metadata.put(9, modernEntry(new EntityData<>(9, EntityDataTypes.FLOAT, 20f)));
         metadata.put(16, modernEntry(new EntityData<>(16, EntityDataTypes.BYTE, (byte) 0x7F)));
-        try (ReelRecorder recorder = recorder(file, ReelRegistries.current())) {
+        try (ReelRecorder recorder = recorder(file, ReelRegistries.DEFAULT.current())) {
             recorder.createEntity(CraftReelProtocol.Entities.RECORDING)
                 .recordState(CraftReelProtocol.Tracks.RECORDING_META, MinecraftVersion.V26_3.recordingMeta());
             EntityRecorder world = world(recorder);

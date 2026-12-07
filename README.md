@@ -165,6 +165,18 @@ converter/build/install/reel-convert/bin/reel-convert info match.reel
 converter/build/install/reel-convert/bin/reel-convert convert match.reel match-26.3.reel --to 26.3
 ```
 
+To convert inside your own code, depend on `craftreel-converter`. Register your own
+tracks so they are copied into the converted reel, and give a translator for any
+of them that holds version-specific data:
+
+```java
+ReelConverter.builder(MinecraftVersion.V26_3)
+    .tracks(myTrackRegistry)
+    .translator(MY_SOUND_TRACK, new MySoundTranslator())
+    .build()
+    .convert(input, output);
+```
+
 ## How it works
 
 CraftReel models each recordable concern as a `reel` entity carrying typed
