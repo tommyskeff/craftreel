@@ -5,21 +5,21 @@ import dev.tommyjs.craftreel.replay.handler.ReplayHandler;
 import dev.tommyjs.craftreel.replay.reference.WorldContext;
 import dev.tommyjs.reel.scene.SceneHandlerContext;
 import org.bukkit.Bukkit;
-import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 
 public class SpectatorVoidHandler extends ReplayHandler {
 
-    private final double minY;
+    private final @Nullable Double minY;
 
     private BukkitTask task;
 
     public SpectatorVoidHandler() {
-        this(0);
+        this.minY = null;
     }
 
     public SpectatorVoidHandler(double minY) {
@@ -42,20 +42,25 @@ public class SpectatorVoidHandler extends ReplayHandler {
     private void enforce() {
         for (UUID id : getReplay().getViewers()) {
             Player viewer = Bukkit.getPlayer(id);
-            if (viewer != null && viewer.isOnline() && viewer.getLocation().getY() < minY) {
-                Location spawn = spawnFor(viewer);
-                if (spawn != null) {
-                    viewer.teleport(spawn);
-                }
+            if (viewer == null || !viewer.isOnline()) {
+                continue;
+            }
+            WorldContext context = contextFor(viewer);
+            if (context == null) {
+                continue;
+            }
+            double floor = minY != null ? minY : context.world().minSectionY() << 4;
+            if (viewer.getLocation().getY() < floor) {
+                viewer.teleport(context.spawn());
             }
         }
     }
 
-    private Location spawnFor(Player viewer) {
+    private @Nullable WorldContext contextFor(Player viewer) {
         World world = viewer.getWorld();
         for (WorldContext context : getReplay().getScene().getResourceManager().getResources(BaseResources.WORLD)) {
-            if (context.world().getBukkitWorld().equals(world)) {
-                return context.spawn();
+            if (context.world().bukkitWorld().equals(world)) {
+                return context;
             }
         }
         return null;

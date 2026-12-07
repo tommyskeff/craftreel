@@ -1,14 +1,14 @@
 # CraftReel
 
-A library for recording and replaying live Minecraft 1.8 gameplay to a compact,
-seekable `.reel` file.
+A library for recording and replaying live Minecraft gameplay to a compact,
+seekable `.reel` file. It supports Spigot or Paper 1.8.8 and Paper 26.3.
 
 CraftReel ties [Reel](https://github.com/tommyskeff/reel)'s game-agnostic
 record/replay format to Minecraft. It captures a running world — blocks,
 entities, players, sounds, particles, explosions, weather, chat, titles,
 sidebars, and the tab header — into the layered, compressed `.reel` format, then
-replays it back to spectators inside a throwaway [DynWorld](https://github.com/tommyskeff/dynworld)
-world using client-side packet entities. Nothing in a replay touches the real
+replays it back to spectators inside a throwaway void world using client-side
+packet entities. Nothing in a replay touches the real
 server: viewers are dropped into a generated world and everything they see is
 sent as packets, so playback is cheap and never interferes with live gameplay.
 
@@ -17,40 +17,35 @@ underlying `.reel` format is chunked and layered rather than a linear event log.
 
 ## Installation
 
-Maven, Java 17+. CraftReel is split into modules:
+Gradle or Maven, from `https://repo.tommyjs.dev/repository/maven-releases/`.
+CraftReel is split into modules:
 
-- `craftreel-common` — protocol models and codecs, free of any Bukkit dependency. Depend on this to read or write `.reel` files off-server.
-- `craftreel-record` — server-side recording.
-- `craftreel-replay` — server-side replay.
-- `craftreel-all` — an aggregator that pulls in `record` and `replay` together.
+- `craftreel-common`: track models and codecs, free of any Bukkit dependency. Depend on this to read or write `.reel` files off-server.
+- `craftreel-record`: server-side recording.
+- `craftreel-replay`: server-side replay.
+- `craftreel-all`: pulls in `record` and `replay` together.
+- `craftreel-platform-v1_8` and `craftreel-platform-v26_3`: the code for one Minecraft version. Add the one for your server.
+- `craftreel-converter`: the `reel-convert` command line tool (see [Converting recordings](#converting-recordings)).
 
-To record and replay on a server, depend on `craftreel-all`. It is a
-`pom`-packaged aggregator, so declare `<type>pom</type>`:
-
-```xml
-<dependency>
-    <groupId>dev.tommyjs</groupId>
-    <artifactId>craftreel-all</artifactId>
-    <version>0.7.2</version>
-    <type>pom</type>
-</dependency>
+```kotlin
+dependencies {
+    implementation("dev.tommyjs:craftreel-all:0.10.0")
+    implementation("dev.tommyjs:craftreel-platform-v26_3:0.10.0")
+}
 ```
 
-To only read or write recordings, depend on `craftreel-common`:
+| Server | Platform module | Java | Notes |
+|---|---|---|---|
+| Spigot or Paper 1.8.8 | `craftreel-platform-v1_8` | 17 | Relocate `io.netty` in your plugin jar, because the server's netty is too old. |
+| Paper 26.3 | `craftreel-platform-v26_3` | 25 | Uses [mcv](https://github.com/arcade-mc/mcv) pooled void worlds for replays. |
 
-```xml
-<dependency>
-    <groupId>dev.tommyjs</groupId>
-    <artifactId>craftreel-common</artifactId>
-    <version>0.7.2</version>
-</dependency>
-```
+CraftReel uses [packetevents](https://github.com/retrooper/packetevents) 2.14.0
+for packet I/O; install it on the server as a plugin. It also pulls in `reel` and
+[Adventure](https://github.com/KyoriPowered/adventure) for text.
 
-CraftReel runs on a Spigot 1.8.8 server and uses
-[packetevents](https://github.com/retrooper/packetevents) for packet I/O. It
-pulls in `reel`, `dynworld`, and [Adventure](https://github.com/KyoriPowered/adventure)
-for text. The `spigot-api`, `authlib`, and `packetevents-spigot` dependencies are
-`provided` — supply them from the server at runtime.
+A recording stores the protocol version of the server it was recorded on, and
+replays only on a server with the same protocol version. Convert it first to
+watch it on another version.
 
 ## Recording
 
@@ -139,7 +134,7 @@ replay.start();
 replay.addViewer(player);
 ```
 
-Each viewer is a spectator in a freshly generated DynWorld world; the replay
+Each viewer is a spectator in a throwaway void world; the replay
 rebuilds blocks and entities from the recording and shows them client-side.
 Removing a viewer returns them to where they were, and `close()` tears down the
 world:
@@ -153,25 +148,44 @@ To customise playback, swap out handlers (`removeHandlers` / `replaceHandlers` /
 `addHandler`) or reach the lower-level `reel` APIs through `setReplayScene` and
 `setReplayCursor`. The default handlers freeze world ticking, pin spectators, and
 expose replay controls (play/pause, seek, speed) — see
-[`replay/base`](src/main/java/dev/tommyjs/craftreel/replay/base).
+[`replay/base`](replay/src/main/java/dev/tommyjs/craftreel/replay/base).
+
+## Converting recordings
+
+`reel-convert` converts a recording between 1.8 and 26.3, and upgrades
+recordings made by CraftReel 0.9 and earlier to the current format. It converts
+blocks, block entities and items with the
+[mcv](https://github.com/arcade-mc/mcv) mappings, plus sounds, particles, entity
+types and the entity metadata that matters for playback, and prints a summary of
+anything it approximated or dropped.
+
+```sh
+./gradlew :craftreel-converter:installDist
+converter/build/install/reel-convert/bin/reel-convert info match.reel
+converter/build/install/reel-convert/bin/reel-convert convert match.reel match-26.3.reel --to 26.3
+```
 
 ## How it works
 
 CraftReel models each recordable concern as a `reel` entity carrying typed
 tracks, defined in
-[`CraftReelProtocol`](src/main/java/dev/tommyjs/craftreel/protocol/CraftReelProtocol.java):
-world metadata and environment, chunk-section content (deltas against the legacy
-1.8 `char[]` block format), per-entity pose / metadata / equipment / animations /
-velocity / potion effects, plus world events (sound, particle, explosion, block
-break) and the text layers (chat, title, sidebar, tab header).
+[`CraftReelProtocol`](common/src/main/java/dev/tommyjs/craftreel/protocol/CraftReelProtocol.java):
+the recording's protocol version, world metadata and environment, chunk-section
+content (the recorded version's block state ids), per-entity pose / metadata /
+equipment / animations / velocity / potion effects, plus world events (sound,
+particle, explosion, block break) and the text layers (chat, title, sidebar, tab
+header). Items, block entities and entity metadata are stored in the recorded
+version's own format.
 
-Block and world changes are captured by injecting into the NMS world access path
-rather than polling — see
-[docs/injection-design.md](docs/injection-design.md) for the design.
+Everything that differs between Minecraft versions sits behind the interfaces in
+[`platform`](platform/src/main/java/dev/tommyjs/craftreel/platform). Block
+changes are captured as they happen: on 1.8 by registering a world access
+listener with the server, and on 26.3 by wrapping each loaded chunk section.
 
 ## Example
 
-A runnable Bukkit plugin lives under [example/](example) — two commands,
-`/reelrecord [name]` and `/reelplay [name]`, that record the 4×4 chunk area
-around you and play it back on a loop:
+A runnable plugin lives under [example/](example). Its commands
+`/reelrecord [name]` and `/reelplay [name]` record the 4×4 chunk area around you
+and play it back on a loop. `./gradlew :craftreel-example:build` builds
+`craftreel-example-1.8.jar` and `craftreel-example-26.3.jar`:
 [CraftReelExamplePlugin.java](example/src/main/java/dev/tommyjs/craftreelexample/CraftReelExamplePlugin.java).

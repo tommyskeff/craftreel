@@ -1,15 +1,11 @@
 package dev.tommyjs.craftreel.protocol;
 
+import dev.tommyjs.craftreel.protocol.block.BlockBreakProgress;
+import dev.tommyjs.craftreel.protocol.block.BlockBreakProgressCodec;
+import dev.tommyjs.craftreel.protocol.block.BlockBreakProgressModel;
 import dev.tommyjs.craftreel.protocol.chat.ChatLine;
 import dev.tommyjs.craftreel.protocol.chat.ChatLineCodec;
 import dev.tommyjs.craftreel.protocol.chat.ChatLineModel;
-import dev.tommyjs.craftreel.protocol.entity.*;
-import dev.tommyjs.craftreel.protocol.text.TextContext;
-import dev.tommyjs.craftreel.protocol.text.TextContextCodec;
-import dev.tommyjs.craftreel.protocol.text.TextContextModel;
-import dev.tommyjs.craftreel.protocol.title.Title;
-import dev.tommyjs.craftreel.protocol.title.TitleCodec;
-import dev.tommyjs.craftreel.protocol.title.TitleModel;
 import dev.tommyjs.craftreel.protocol.chunk.ChunkSectionBlockEntities;
 import dev.tommyjs.craftreel.protocol.chunk.ChunkSectionBlockEntitiesModel;
 import dev.tommyjs.craftreel.protocol.chunk.ChunkSectionBlockEntitiesStateCodec;
@@ -23,24 +19,24 @@ import dev.tommyjs.craftreel.protocol.chunk.ChunkSectionContentStateCodec;
 import dev.tommyjs.craftreel.protocol.chunk.ChunkSectionMeta;
 import dev.tommyjs.craftreel.protocol.chunk.ChunkSectionMetaCodec;
 import dev.tommyjs.craftreel.protocol.chunk.ChunkSectionMetaModel;
-import dev.tommyjs.craftreel.protocol.block.BlockBreakProgress;
-import dev.tommyjs.craftreel.protocol.block.BlockBreakProgressCodec;
-import dev.tommyjs.craftreel.protocol.block.BlockBreakProgressModel;
-import dev.tommyjs.craftreel.protocol.world.ExplosionEvent;
-import dev.tommyjs.craftreel.protocol.world.ExplosionEventCodec;
-import dev.tommyjs.craftreel.protocol.world.ExplosionEventModel;
-import dev.tommyjs.craftreel.protocol.world.WorldBorderState;
-import dev.tommyjs.craftreel.protocol.world.WorldBorderStateCodec;
-import dev.tommyjs.craftreel.protocol.world.WorldBorderStateModel;
-import dev.tommyjs.craftreel.protocol.world.WorldEvent;
-import dev.tommyjs.craftreel.protocol.world.WorldEventCodec;
-import dev.tommyjs.craftreel.protocol.world.WorldEventModel;
-import dev.tommyjs.craftreel.protocol.world.ParticleEvent;
-import dev.tommyjs.craftreel.protocol.world.ParticleEventCodec;
-import dev.tommyjs.craftreel.protocol.world.ParticleEventModel;
-import dev.tommyjs.craftreel.protocol.world.SoundEvent;
-import dev.tommyjs.craftreel.protocol.world.SoundEventCodec;
-import dev.tommyjs.craftreel.protocol.world.SoundEventModel;
+import dev.tommyjs.craftreel.protocol.entity.*;
+import dev.tommyjs.craftreel.protocol.recording.RecordingMeta;
+import dev.tommyjs.craftreel.protocol.recording.RecordingMetaCodec;
+import dev.tommyjs.craftreel.protocol.recording.RecordingMetaModel;
+import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveInfo;
+import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveInfoCodec;
+import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveInfoModel;
+import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveMeta;
+import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveMetaCodec;
+import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveMetaModel;
+import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveScoreDelta;
+import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveScoreDeltaCodec;
+import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveScores;
+import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveScoresCodec;
+import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveScoresModel;
+import dev.tommyjs.craftreel.protocol.scoreboard.ScoreboardMeta;
+import dev.tommyjs.craftreel.protocol.scoreboard.ScoreboardMetaCodec;
+import dev.tommyjs.craftreel.protocol.scoreboard.ScoreboardMetaModel;
 import dev.tommyjs.craftreel.protocol.sidebar.SidebarDelta;
 import dev.tommyjs.craftreel.protocol.sidebar.SidebarDeltaCodec;
 import dev.tommyjs.craftreel.protocol.sidebar.SidebarMeta;
@@ -49,41 +45,21 @@ import dev.tommyjs.craftreel.protocol.sidebar.SidebarMetaModel;
 import dev.tommyjs.craftreel.protocol.sidebar.SidebarModel;
 import dev.tommyjs.craftreel.protocol.sidebar.SidebarState;
 import dev.tommyjs.craftreel.protocol.sidebar.SidebarStateCodec;
-import dev.tommyjs.craftreel.protocol.tab.TabHeader;
-import dev.tommyjs.craftreel.protocol.tab.TabHeaderCodec;
-import dev.tommyjs.craftreel.protocol.tab.TabHeaderModel;
-import dev.tommyjs.craftreel.protocol.tab.TabHeaderMeta;
-import dev.tommyjs.craftreel.protocol.tab.TabHeaderMetaCodec;
-import dev.tommyjs.craftreel.protocol.tab.TabHeaderMetaModel;
-import dev.tommyjs.craftreel.protocol.tab.TabListMeta;
-import dev.tommyjs.craftreel.protocol.tab.TabListMetaCodec;
-import dev.tommyjs.craftreel.protocol.tab.TabListMetaModel;
 import dev.tommyjs.craftreel.protocol.tab.TabEntryMeta;
 import dev.tommyjs.craftreel.protocol.tab.TabEntryMetaCodec;
 import dev.tommyjs.craftreel.protocol.tab.TabEntryMetaModel;
 import dev.tommyjs.craftreel.protocol.tab.TabEntryState;
 import dev.tommyjs.craftreel.protocol.tab.TabEntryStateCodec;
 import dev.tommyjs.craftreel.protocol.tab.TabEntryStateModel;
-import dev.tommyjs.craftreel.protocol.scoreboard.ScoreboardMeta;
-import dev.tommyjs.craftreel.protocol.scoreboard.ScoreboardMetaCodec;
-import dev.tommyjs.craftreel.protocol.scoreboard.ScoreboardMetaModel;
-import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveMeta;
-import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveMetaCodec;
-import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveMetaModel;
-import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveInfo;
-import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveInfoCodec;
-import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveInfoModel;
-import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveScores;
-import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveScoresCodec;
-import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveScoresModel;
-import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveScoreDelta;
-import dev.tommyjs.craftreel.protocol.scoreboard.ObjectiveScoreDeltaCodec;
-import dev.tommyjs.craftreel.protocol.team.TeamsMeta;
-import dev.tommyjs.craftreel.protocol.team.TeamsMetaCodec;
-import dev.tommyjs.craftreel.protocol.team.TeamsMetaModel;
-import dev.tommyjs.craftreel.protocol.team.TeamMeta;
-import dev.tommyjs.craftreel.protocol.team.TeamMetaCodec;
-import dev.tommyjs.craftreel.protocol.team.TeamMetaModel;
+import dev.tommyjs.craftreel.protocol.tab.TabHeader;
+import dev.tommyjs.craftreel.protocol.tab.TabHeaderCodec;
+import dev.tommyjs.craftreel.protocol.tab.TabHeaderMeta;
+import dev.tommyjs.craftreel.protocol.tab.TabHeaderMetaCodec;
+import dev.tommyjs.craftreel.protocol.tab.TabHeaderMetaModel;
+import dev.tommyjs.craftreel.protocol.tab.TabHeaderModel;
+import dev.tommyjs.craftreel.protocol.tab.TabListMeta;
+import dev.tommyjs.craftreel.protocol.tab.TabListMetaCodec;
+import dev.tommyjs.craftreel.protocol.tab.TabListMetaModel;
 import dev.tommyjs.craftreel.protocol.team.TeamInfo;
 import dev.tommyjs.craftreel.protocol.team.TeamInfoCodec;
 import dev.tommyjs.craftreel.protocol.team.TeamInfoModel;
@@ -92,13 +68,40 @@ import dev.tommyjs.craftreel.protocol.team.TeamMembersCodec;
 import dev.tommyjs.craftreel.protocol.team.TeamMembersDelta;
 import dev.tommyjs.craftreel.protocol.team.TeamMembersDeltaCodec;
 import dev.tommyjs.craftreel.protocol.team.TeamMembersModel;
-import dev.tommyjs.craftreel.util.Identifier;
+import dev.tommyjs.craftreel.protocol.team.TeamMeta;
+import dev.tommyjs.craftreel.protocol.team.TeamMetaCodec;
+import dev.tommyjs.craftreel.protocol.team.TeamMetaModel;
+import dev.tommyjs.craftreel.protocol.team.TeamsMeta;
+import dev.tommyjs.craftreel.protocol.team.TeamsMetaCodec;
+import dev.tommyjs.craftreel.protocol.team.TeamsMetaModel;
+import dev.tommyjs.craftreel.protocol.text.TextContext;
+import dev.tommyjs.craftreel.protocol.text.TextContextCodec;
+import dev.tommyjs.craftreel.protocol.text.TextContextModel;
+import dev.tommyjs.craftreel.protocol.title.Title;
+import dev.tommyjs.craftreel.protocol.title.TitleCodec;
+import dev.tommyjs.craftreel.protocol.title.TitleModel;
 import dev.tommyjs.craftreel.protocol.world.EnvironmentState;
 import dev.tommyjs.craftreel.protocol.world.EnvironmentStateCodec;
 import dev.tommyjs.craftreel.protocol.world.EnvironmentStateModel;
+import dev.tommyjs.craftreel.protocol.world.ExplosionEvent;
+import dev.tommyjs.craftreel.protocol.world.ExplosionEventCodec;
+import dev.tommyjs.craftreel.protocol.world.ExplosionEventModel;
+import dev.tommyjs.craftreel.protocol.world.ParticleEvent;
+import dev.tommyjs.craftreel.protocol.world.ParticleEventCodec;
+import dev.tommyjs.craftreel.protocol.world.ParticleEventModel;
+import dev.tommyjs.craftreel.protocol.world.SoundEvent;
+import dev.tommyjs.craftreel.protocol.world.SoundEventCodec;
+import dev.tommyjs.craftreel.protocol.world.SoundEventModel;
+import dev.tommyjs.craftreel.protocol.world.WorldBorderState;
+import dev.tommyjs.craftreel.protocol.world.WorldBorderStateCodec;
+import dev.tommyjs.craftreel.protocol.world.WorldBorderStateModel;
+import dev.tommyjs.craftreel.protocol.world.WorldEvent;
+import dev.tommyjs.craftreel.protocol.world.WorldEventCodec;
+import dev.tommyjs.craftreel.protocol.world.WorldEventModel;
 import dev.tommyjs.craftreel.protocol.world.WorldMeta;
 import dev.tommyjs.craftreel.protocol.world.WorldMetaCodec;
 import dev.tommyjs.craftreel.protocol.world.WorldMetaModel;
+import dev.tommyjs.craftreel.util.Identifier;
 import dev.tommyjs.reel.track.EntityTypeHandle;
 import dev.tommyjs.reel.track.TrackHandle;
 import dev.tommyjs.reel.track.TrackRegistry;
@@ -124,6 +127,7 @@ public final class CraftReelProtocol {
 
     public static final class Entities {
 
+        public static final EntityTypeHandle RECORDING = EntityTypeHandle.of(entity("recording"));
         public static final EntityTypeHandle WORLD = EntityTypeHandle.of(entity("world"));
         public static final EntityTypeHandle CHUNK_SECTION = EntityTypeHandle.of(entity("chunk_section"));
         public static final EntityTypeHandle TEXT = EntityTypeHandle.of(entity("text"));
@@ -145,6 +149,8 @@ public final class CraftReelProtocol {
 
     public static final class Tracks {
 
+        public static final TrackHandle<RecordingMeta, Void> RECORDING_META =
+            TrackHandle.of(track("recording_meta"), RecordingMeta.class, Void.class);
         public static final TrackHandle<WorldMeta, Void> WORLD_META =
             TrackHandle.of(track("world_meta"), WorldMeta.class, Void.class);
 
@@ -283,6 +289,7 @@ public final class CraftReelProtocol {
 
     public static TrackRegistry.Builder defaultTrackRegistry() {
         return TrackRegistry.builder()
+            .register(Tracks.RECORDING_META, new RecordingMetaModel(), new RecordingMetaCodec())
             .register(Tracks.WORLD_META, new WorldMetaModel(), new WorldMetaCodec())
             .register(Tracks.CHUNK_SECTION_META, new ChunkSectionMetaModel(), new ChunkSectionMetaCodec())
             .register(Tracks.CHUNK_SECTION_CONTENT, new ChunkSectionContentModel(), new ChunkSectionContentStateCodec(), new ChunkSectionContentDeltaCodec())

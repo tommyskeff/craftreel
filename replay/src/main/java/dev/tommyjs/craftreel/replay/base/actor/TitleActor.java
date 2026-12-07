@@ -1,16 +1,20 @@
 package dev.tommyjs.craftreel.replay.base.actor;
 
 import com.github.retrooper.packetevents.PacketEvents;
-import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerTitle;
+import com.github.retrooper.packetevents.manager.server.ServerVersion;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSetTitleSubtitle;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSetTitleText;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSetTitleTimes;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerTitle.TitleAction;
-import dev.tommyjs.craftreel.util.Identifier;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerTitle;
 import dev.tommyjs.craftreel.protocol.CraftReelProtocol;
+import dev.tommyjs.craftreel.protocol.title.Title;
+import dev.tommyjs.craftreel.replay.base.BaseResources;
 import dev.tommyjs.craftreel.replay.handler.SpectatorRegistry;
 import dev.tommyjs.craftreel.replay.reference.ViewerContext;
 import dev.tommyjs.craftreel.replay.reference.ViewerSet;
+import dev.tommyjs.craftreel.util.Identifier;
 import dev.tommyjs.reel.scene.AbstractActor;
-import dev.tommyjs.craftreel.replay.base.BaseResources;
-import dev.tommyjs.craftreel.protocol.title.Title;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
@@ -56,6 +60,17 @@ public final class TitleActor extends AbstractActor implements ViewerContext {
     }
 
     private void broadcast(Title title) {
+        if (PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_17)) {
+            for (Player viewer : viewers.online()) {
+                PacketEvents.getAPI().getPlayerManager().sendPacket(viewer,
+                    new WrapperPlayServerSetTitleTimes(title.fadeIn(), title.stay(), title.fadeOut()));
+                PacketEvents.getAPI().getPlayerManager().sendPacket(viewer,
+                    new WrapperPlayServerSetTitleSubtitle(title.subtitle()));
+                PacketEvents.getAPI().getPlayerManager().sendPacket(viewer,
+                    new WrapperPlayServerSetTitleText(title.title()));
+            }
+            return;
+        }
         for (Player viewer : viewers.online()) {
             PacketEvents.getAPI().getPlayerManager().sendPacket(viewer,
                 new WrapperPlayServerTitle(TitleAction.SET_TIMES_AND_DISPLAY,

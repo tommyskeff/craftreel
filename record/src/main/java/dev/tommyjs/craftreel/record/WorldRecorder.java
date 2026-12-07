@@ -1,17 +1,17 @@
 package dev.tommyjs.craftreel.record;
 
+import dev.tommyjs.craftreel.platform.MinecraftPlatform;
+import dev.tommyjs.craftreel.platform.record.WorldHook;
 import dev.tommyjs.craftreel.protocol.CraftReelProtocol;
 import dev.tommyjs.craftreel.protocol.entity.EntityAnimationType;
 import dev.tommyjs.craftreel.protocol.world.Environment;
 import dev.tommyjs.craftreel.protocol.world.EnvironmentState;
+import dev.tommyjs.craftreel.protocol.world.ParticleEvent;
 import dev.tommyjs.craftreel.protocol.world.WorldBorderState;
 import dev.tommyjs.craftreel.protocol.world.WorldMeta;
 import dev.tommyjs.craftreel.record.entity.EntityCapture;
 import dev.tommyjs.craftreel.record.entity.EntityCaptureRegistry;
 import dev.tommyjs.craftreel.record.event.WorldRecordEvent;
-import dev.tommyjs.craftreel.record.nms.NmsAccess;
-import dev.tommyjs.craftreel.record.nms.WorldAccessDispatcher;
-import dev.tommyjs.craftreel.record.nms.WorldAccessInjector;
 import dev.tommyjs.craftreel.record.world.ChunkBounds;
 import dev.tommyjs.craftreel.record.world.WorldBlockRecorder;
 import dev.tommyjs.craftreel.record.world.WorldEffect;
@@ -50,7 +50,7 @@ public final class WorldRecorder {
     private WorldEffect worldEffect;
     private WorldBlockRecorder blockRecorder;
     private EntityCaptureRegistry registry;
-    private WorldAccessDispatcher dispatcher;
+    private WorldHook hook;
     private Listener bukkitListener;
     private EnvironmentState lastEnvironment;
     private WorldBorderState lastBorder;
@@ -106,10 +106,10 @@ public final class WorldRecorder {
         blockRecorder.captureLoadedChunks();
         this.registry = new EntityCaptureRegistry(recording, identifier, bounds);
 
-        this.dispatcher = WorldAccessInjector.inject(world);
-        dispatcher.addListener(worldEffect);
-        dispatcher.addListener(blockRecorder);
-        dispatcher.addListener(registry);
+        this.hook = MinecraftPlatform.get().record().hook(recording.getPlugin(), world);
+        hook.addListener(worldEffect);
+        hook.addListener(blockRecorder);
+        hook.addListener(registry);
 
         for (Entity entity : world.getEntities()) {
             registry.add(entity);
@@ -197,7 +197,7 @@ public final class WorldRecorder {
         if (!active || stopped) {
             return;
         }
-        worldEffect.recordParticle(particle, x, y, z, offsetX, offsetY, offsetZ, speed, count);
+        worldEffect.onParticle(new ParticleEvent(particle, null, x, y, z, offsetX, offsetY, offsetZ, speed, count));
     }
 
     public void recordWorldEvent(int type, int x, int y, int z, int data) {
@@ -275,7 +275,7 @@ public final class WorldRecorder {
     }
 
     private void recordBorder() {
-        WorldBorderState border = NmsAccess.readWorldBorder(world);
+        WorldBorderState border = MinecraftPlatform.get().record().readWorldBorder(world);
         borderTicksSinceRecord++;
         if (lastBorder == null || borderChanged(lastBorder, border)
             || (border.resizing() && borderTicksSinceRecord >= BORDER_RESYNC_TICKS)) {
@@ -299,9 +299,9 @@ public final class WorldRecorder {
             return;
         }
         stopped = true;
-        dispatcher.removeListener(worldEffect);
-        dispatcher.removeListener(blockRecorder);
-        dispatcher.removeListener(registry);
+        hook.removeListener(worldEffect);
+        hook.removeListener(blockRecorder);
+        hook.removeListener(registry);
         HandlerList.unregisterAll(bukkitListener);
         registry.stopAll();
     }

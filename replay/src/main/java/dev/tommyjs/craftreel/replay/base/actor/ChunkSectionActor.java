@@ -1,16 +1,12 @@
 package dev.tommyjs.craftreel.replay.base.actor;
 
-import dev.tommyjs.dynworld.block.BlockState;
-import dev.tommyjs.dynworld.region.CapturedRegion;
-import dev.tommyjs.dynworld.region.PasteOptions;
 import dev.tommyjs.craftreel.protocol.CraftReelProtocol;
-import dev.tommyjs.reel.scene.AbstractActor;
-import dev.tommyjs.craftreel.replay.base.BaseResources;
-import dev.tommyjs.craftreel.replay.base.BlockEntityAccess;
-import dev.tommyjs.craftreel.replay.reference.WorldContext;
 import dev.tommyjs.craftreel.protocol.chunk.ChunkSectionBlockEntityDelta;
+import dev.tommyjs.craftreel.protocol.chunk.ChunkSectionContent;
 import dev.tommyjs.craftreel.protocol.chunk.ChunkSectionContentDelta;
-import org.bukkit.World;
+import dev.tommyjs.craftreel.replay.base.BaseResources;
+import dev.tommyjs.craftreel.replay.reference.WorldContext;
+import dev.tommyjs.reel.scene.AbstractActor;
 
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -24,23 +20,25 @@ public final class ChunkSectionActor extends AbstractActor {
     private final Set<Integer> blockEntities = new HashSet<>();
 
     private WorldContext owner;
+    private int sectionX, sectionY, sectionZ;
     private int originX, originY, originZ;
 
     @Override
     protected void configure() {
         onCreate(CraftReelProtocol.Tracks.CHUNK_SECTION_META, meta -> {
             owner = scene.getResourceManager().require(BaseResources.WORLD, meta.worldId());
-            originX = meta.x() << 4;
-            originY = meta.y() << 4;
-            originZ = meta.z() << 4;
+            sectionX = meta.x();
+            sectionY = meta.y();
+            sectionZ = meta.z();
+            originX = sectionX << 4;
+            originY = sectionY << 4;
+            originZ = sectionZ << 4;
         });
 
         onChange(CraftReelProtocol.Tracks.CHUNK_SECTION_CONTENT, batch -> {
             int blocks = batch.reset() ? Integer.MAX_VALUE : countBlocks(batch.deltas());
             if (blocks >= WHOLE_SUBCHUNK_THRESHOLD) {
-                CapturedRegion region = CapturedRegion.empty(16, 16, 16, 0, 0, 0);
-                region.setSection(0, 0, 0, batch.state().section());
-                owner.world().setRegion(region, originX, originY, originZ, PasteOptions.create());
+                owner.world().setSection(sectionX, sectionY, sectionZ, batch.state().states());
             } else {
                 for (ChunkSectionContentDelta delta : batch.deltas()) {
                     applyDelta(delta);
@@ -59,17 +57,16 @@ public final class ChunkSectionActor extends AbstractActor {
                 }
             }
 
-            World world = owner.world().getBukkitWorld();
             for (int index : changed) {
                 int x = originX + (index & 15);
                 int y = originY + ((index >> 8) & 15);
                 int z = originZ + ((index >> 4) & 15);
                 byte[] nbt = batch.state().entries().get(index);
                 if (nbt == null) {
-                    BlockEntityAccess.remove(world, x, y, z);
+                    owner.world().removeBlockEntity(x, y, z);
                     blockEntities.remove(index);
                 } else {
-                    BlockEntityAccess.load(world, x, y, z, nbt);
+                    owner.world().setBlockEntity(x, y, z, nbt);
                     blockEntities.add(index);
                 }
             }
@@ -77,14 +74,12 @@ public final class ChunkSectionActor extends AbstractActor {
 
         onDestroy(() -> {
             if (owner != null && owner.world().isActive()) {
-                World world = owner.world().getBukkitWorld();
                 for (int index : blockEntities) {
-                    BlockEntityAccess.remove(world, originX + (index & 15), originY + ((index >> 8) & 15),
+                    owner.world().removeBlockEntity(originX + (index & 15), originY + ((index >> 8) & 15),
                         originZ + ((index >> 4) & 15));
                 }
                 blockEntities.clear();
-                owner.world().setRegion(CapturedRegion.empty(16, 16, 16, 0, 0, 0),
-                    originX, originY, originZ, PasteOptions.create());
+                owner.world().setSection(sectionX, sectionY, sectionZ, new int[ChunkSectionContent.SECTION_SIZE]);
             }
         });
     }
@@ -114,8 +109,7 @@ public final class ChunkSectionActor extends AbstractActor {
     }
 
     private void setBlock(ChunkSectionContentDelta.BlockDelta block) {
-        BlockState state = BlockState.of(block.after().id(), block.after().data());
-        owner.world().setBlock(originX + block.x(), originY + block.y(), originZ + block.z(), state);
+        owner.world().setBlock(originX + block.x(), originY + block.y(), originZ + block.z(), block.after());
     }
 
 }

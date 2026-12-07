@@ -3,6 +3,7 @@ package dev.tommyjs.craftreel.replay.base.actor;
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.protocol.particle.Particle;
+import com.github.retrooper.packetevents.protocol.particle.data.ParticleData;
 import com.github.retrooper.packetevents.protocol.particle.type.ParticleType;
 import com.github.retrooper.packetevents.protocol.particle.type.ParticleTypes;
 import com.github.retrooper.packetevents.protocol.sound.SoundCategory;
@@ -16,25 +17,28 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEf
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerExplosion;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerParticle;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSoundEffect;
-import dev.tommyjs.craftreel.util.Identifier;
+import dev.tommyjs.craftreel.platform.MinecraftPlatform;
 import dev.tommyjs.craftreel.protocol.CraftReelProtocol;
-import dev.tommyjs.reel.scene.AbstractActor;
-import dev.tommyjs.craftreel.replay.reference.Viewable;
-import dev.tommyjs.craftreel.replay.reference.ViewerSet;
-import dev.tommyjs.craftreel.replay.reference.WorldContext;
-import dev.tommyjs.craftreel.replay.base.BaseResources;
-import dev.tommyjs.craftreel.replay.base.LegacyParticle;
-import dev.tommyjs.craftreel.replay.base.LegacyParticlePacket;
 import dev.tommyjs.craftreel.protocol.block.BlockBreakProgress;
 import dev.tommyjs.craftreel.protocol.world.ExplosionEvent;
 import dev.tommyjs.craftreel.protocol.world.ParticleEvent;
 import dev.tommyjs.craftreel.protocol.world.SoundEvent;
 import dev.tommyjs.craftreel.protocol.world.WorldEvent;
+import dev.tommyjs.craftreel.replay.base.BaseResources;
+import dev.tommyjs.craftreel.replay.base.LegacyParticle;
+import dev.tommyjs.craftreel.replay.base.LegacyParticlePacket;
+import dev.tommyjs.craftreel.replay.reference.Viewable;
+import dev.tommyjs.craftreel.replay.reference.ViewerSet;
+import dev.tommyjs.craftreel.replay.reference.WorldContext;
+import dev.tommyjs.craftreel.util.Identifier;
+import dev.tommyjs.reel.scene.AbstractActor;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import org.bukkit.Location;
-import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.function.Consumer;
@@ -55,7 +59,7 @@ public final class EffectsActor extends AbstractActor implements Viewable {
         onCreate(CraftReelProtocol.Tracks.WORLD_META, meta -> {
             id = meta.id();
             context = scene.getResourceManager().require(BaseResources.WORLD, id);
-            world = context.world().getBukkitWorld();
+            world = context.world().bukkitWorld();
             scene.getResourceManager().publish(BaseResources.EFFECTS, id, this);
             context.group().add(this);
         });
@@ -89,18 +93,11 @@ public final class EffectsActor extends AbstractActor implements Viewable {
 
     private void playSound(SoundEvent event) {
         Location location = new Location(world, event.x(), event.y(), event.z());
-        Sound sound = resolveSound(event.sound());
-        if (sound != null) {
-            forViewersInRange(location, SOUND_RANGE, viewer ->
-                viewer.playSound(location, sound, event.volume(), event.pitch()));
-            return;
-        }
-
         PacketWrapper<?> packet;
         try {
-            packet = new WrapperPlayServerSoundEffect(Sounds.getByNameOrCreate(event.sound()),
-                SoundCategory.MASTER, new Vector3d(event.x(), event.y(), event.z()),
-                event.volume(), event.pitch());
+            String sound = MinecraftPlatform.get().replay().soundName(event.sound());
+            packet = new WrapperPlayServerSoundEffect(Sounds.getByNameOrCreate(sound), SoundCategory.MASTER,
+                new Vector3d(event.x(), event.y(), event.z()), event.volume(), event.pitch());
         } catch (RuntimeException e) {
             return;
         }
@@ -161,7 +158,7 @@ public final class EffectsActor extends AbstractActor implements Viewable {
             return null;
         }
         try {
-            return new WrapperPlayServerParticle(new Particle(type), true,
+            return new WrapperPlayServerParticle(particle(type, event.data()), true,
                 new Vector3d(event.x(), event.y(), event.z()),
                 new Vector3f(event.offsetX(), event.offsetY(), event.offsetZ()), event.speed(), event.count());
         } catch (RuntimeException e) {
@@ -169,11 +166,17 @@ public final class EffectsActor extends AbstractActor implements Viewable {
         }
     }
 
-    private static Sound resolveSound(String name) {
+    private static <T extends ParticleData> Particle<T> particle(ParticleType<T> type, byte @Nullable [] data) {
+        if (data == null) {
+            return new Particle<>(type);
+        }
+        ByteBuf buffer = Unpooled.wrappedBuffer(data);
         try {
-            return Sound.valueOf(name);
-        } catch (IllegalArgumentException e) {
-            return null;
+            PacketWrapper<?> wrapper = PacketWrapper.createUniversalPacketWrapper(buffer,
+                PacketEvents.getAPI().getServerManager().getVersion());
+            return new Particle<>(type, type.readData(wrapper));
+        } finally {
+            buffer.release();
         }
     }
 

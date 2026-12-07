@@ -1,9 +1,7 @@
 package dev.tommyjs.craftreel.protocol.entity;
 
-import dev.tommyjs.craftreel.protocol.block.BlockState;
 import dev.tommyjs.craftreel.util.Vec3;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 public final class ObjectData {
 
@@ -16,21 +14,20 @@ public final class ObjectData {
     private ObjectData() {
     }
 
-    public static int fallingBlock(@NotNull BlockState state) {
-        return state.getFullId();
+    public static int fallingBlock(int state) {
+        return state;
     }
 
-    public static @Nullable BlockState fallingBlockState(int objectData) {
-        BlockState state = BlockState.of(objectData);
-        return state.isAir() ? null : state;
+    public static int fallingBlockState(int objectData) {
+        return objectData;
     }
 
     public static int itemFrame(@NotNull HangingFacing facing) {
         return HANGING_RECORDED | facing.horizontalIndex();
     }
 
-    public static int painting(@NotNull PaintingArt art, @NotNull HangingFacing facing) {
-        return HANGING_RECORDED | art.id() << 2 | facing.horizontalIndex();
+    public static int painting(int variant, @NotNull HangingFacing facing) {
+        return HANGING_RECORDED | variant << 2 | facing.horizontalIndex();
     }
 
     public static boolean hasHanging(int objectData) {
@@ -41,8 +38,8 @@ public final class ObjectData {
         return HangingFacing.ofHorizontalIndex(objectData);
     }
 
-    public static @Nullable PaintingArt paintingArt(int objectData) {
-        return PaintingArt.byId((objectData & ~HANGING_RECORDED) >>> 2);
+    public static int paintingVariant(int objectData) {
+        return (objectData & ~HANGING_RECORDED) >>> 2;
     }
 
     public static @NotNull Vec3 hangingBlock(double x, double y, double z, @NotNull HangingFacing facing, int widthPixels,

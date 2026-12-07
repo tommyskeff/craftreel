@@ -1,5 +1,14 @@
 package dev.tommyjs.craftreel.replay.base.handler.controls;
 
+import com.github.retrooper.packetevents.PacketEvents;
+import com.github.retrooper.packetevents.manager.server.ServerVersion;
+import com.github.retrooper.packetevents.protocol.chat.ChatTypes;
+import com.github.retrooper.packetevents.protocol.chat.message.ChatMessageLegacy;
+import com.github.retrooper.packetevents.wrapper.PacketWrapper;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerChatMessage;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSystemChatMessage;
+import dev.tommyjs.craftreel.platform.MinecraftPlatform;
+import dev.tommyjs.craftreel.platform.replay.UiSound;
 import dev.tommyjs.craftreel.replay.LiveMinecraftReplay;
 import dev.tommyjs.craftreel.replay.ReplayDiagnosticsImpl;
 import dev.tommyjs.craftreel.replay.base.BaseResources;
@@ -8,17 +17,12 @@ import dev.tommyjs.craftreel.replay.event.PlayerLeaveReplayEvent;
 import dev.tommyjs.craftreel.replay.event.SpectatorCameraEvent;
 import dev.tommyjs.craftreel.replay.handler.ReplayHandler;
 import dev.tommyjs.craftreel.replay.reference.WorldContext;
-import com.github.retrooper.packetevents.PacketEvents;
-import com.github.retrooper.packetevents.protocol.chat.ChatTypes;
-import com.github.retrooper.packetevents.protocol.chat.message.ChatMessageLegacy;
-import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerChatMessage;
 import dev.tommyjs.reel.scene.SceneHandlerContext;
 import dev.tommyjs.reel.scene.player.PlaybackState;
 import dev.tommyjs.reel.scene.player.ScenePlayer;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
-import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.block.Action;
@@ -119,12 +123,12 @@ public class ReplayControlsHandler extends ReplayHandler {
                     return;
                 }
                 live.setFollowingLive(true);
-                playSound(player, Sound.LEVEL_UP, 2F);
+                playSound(player, UiSound.LEVEL_UP, 2F);
             }
             case PLAY_PAUSE -> {
                 detachFromLive();
                 scene.toggle();
-                playSound(player, Sound.CLICK, 1F);
+                playSound(player, UiSound.CLICK, 1F);
             }
             case FORWARD -> {
                 if (leftClick) {
@@ -133,7 +137,7 @@ public class ReplayControlsHandler extends ReplayHandler {
                 }
                 detachFromLive();
                 seek(scene, Math.min(scene.getTotalFrames() - 1, scene.getCurrentFrame() + skipFrames()));
-                playSound(player, Sound.CLICK, 2F);
+                playSound(player, UiSound.CLICK, 2F);
             }
             case REWIND -> {
                 if (leftClick) {
@@ -142,25 +146,25 @@ public class ReplayControlsHandler extends ReplayHandler {
                 }
                 detachFromLive();
                 seek(scene, Math.max(0, scene.getCurrentFrame() - skipFrames()));
-                playSound(player, Sound.CLICK, 2F);
+                playSound(player, UiSound.CLICK, 2F);
             }
             case SLOWER -> {
                 if (scene.getSpeed() <= 0.25) {
-                    playSound(player, Sound.ENDERMAN_TELEPORT, 0.5F);
+                    playSound(player, UiSound.TELEPORT, 0.5F);
                     return;
                 }
                 detachFromLive();
                 scene.setSpeed(scene.getSpeed() / 2.0);
-                playSound(player, Sound.ENDERMAN_IDLE, 2F);
+                playSound(player, UiSound.DENY, 2F);
             }
             case FASTER -> {
                 if (scene.getSpeed() >= 8.0) {
-                    playSound(player, Sound.ENDERMAN_TELEPORT, 0.5F);
+                    playSound(player, UiSound.TELEPORT, 0.5F);
                     return;
                 }
                 detachFromLive();
                 scene.setSpeed(scene.getSpeed() * 2.0);
-                playSound(player, Sound.ENDERMAN_IDLE, 2F);
+                playSound(player, UiSound.DENY, 2F);
             }
         }
         giveControls(player, false);
@@ -208,7 +212,7 @@ public class ReplayControlsHandler extends ReplayHandler {
     protected void cycleSkipInterval(Player player) {
         skipIndex = (skipIndex + 1) % ReplayControls.SKIP_INTERVALS.length;
         giveControls(player, false);
-        playSound(player, Sound.CLICK, 1.5F);
+        playSound(player, UiSound.CLICK, 1.5F);
     }
 
     public void giveControls(Player player, boolean focus) {
@@ -264,8 +268,10 @@ public class ReplayControlsHandler extends ReplayHandler {
     protected void renderInfo(Player player) {
         ScenePlayer scene = getReplay().getScenePlayer();
 
-        WrapperPlayServerChatMessage packet = new WrapperPlayServerChatMessage(
-            new ChatMessageLegacy(Component.text(buildInfo(player)), ChatTypes.GAME_INFO));
+        Component info = Component.text(buildInfo(player));
+        PacketWrapper<?> packet = PacketEvents.getAPI().getServerManager().getVersion().isNewerThanOrEquals(ServerVersion.V_1_19)
+            ? new WrapperPlayServerSystemChatMessage(true, info)
+            : new WrapperPlayServerChatMessage(new ChatMessageLegacy(info, ChatTypes.GAME_INFO));
         PacketEvents.getAPI().getPlayerManager().sendPacket(player, packet);
         player.setExp(clampProgress(progress(scene)));
     }
@@ -320,8 +326,8 @@ public class ReplayControlsHandler extends ReplayHandler {
         return (float) Math.max(0.0, Math.min(1.0, progress));
     }
 
-    protected void playSound(Player player, Sound sound, float pitch) {
-        player.playSound(player.getLocation(), sound, 1F, pitch);
+    protected void playSound(Player player, UiSound sound, float pitch) {
+        MinecraftPlatform.get().replay().playUiSound(player, sound, pitch);
     }
 
 }

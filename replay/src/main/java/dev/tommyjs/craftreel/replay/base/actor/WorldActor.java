@@ -1,25 +1,27 @@
 package dev.tommyjs.craftreel.replay.base.actor;
 
-import dev.tommyjs.craftreel.replay.ViewerHandover;
-import dev.tommyjs.craftreel.util.Identifier;
-import dev.tommyjs.dynworld.entity.EntityIdAllocator;
-import dev.tommyjs.dynworld.entity.EntityTracker;
-import dev.tommyjs.dynworld.world.DynamicWorld;
-import dev.tommyjs.dynworld.world.DynamicWorldManager;
+import dev.tommyjs.craftreel.platform.MinecraftPlatform;
+import dev.tommyjs.craftreel.platform.replay.ReplayPlatform;
+import dev.tommyjs.craftreel.platform.replay.ReplayWorld;
 import dev.tommyjs.craftreel.protocol.CraftReelProtocol;
-import dev.tommyjs.reel.scene.AbstractActor;
+import dev.tommyjs.craftreel.replay.ViewerHandover;
 import dev.tommyjs.craftreel.replay.base.BaseResources;
 import dev.tommyjs.craftreel.replay.base.ViewerContexts;
+import dev.tommyjs.craftreel.replay.base.handler.RecordingVersionHandler;
+import dev.tommyjs.craftreel.replay.entity.EntityIdAllocator;
+import dev.tommyjs.craftreel.replay.entity.EntityTracker;
 import dev.tommyjs.craftreel.replay.handler.SpectatorRegistry;
 import dev.tommyjs.craftreel.replay.reference.Viewable;
 import dev.tommyjs.craftreel.replay.reference.ViewerGroup;
 import dev.tommyjs.craftreel.replay.reference.WorldContext;
+import dev.tommyjs.craftreel.util.Identifier;
+import dev.tommyjs.reel.scene.AbstractActor;
 import org.bukkit.Bukkit;
-import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.WorldBorder;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -30,7 +32,7 @@ public final class WorldActor extends AbstractActor implements WorldContext {
     private static final double MILLIS_PER_SECOND = 1000.0;
 
     private Identifier id;
-    private DynamicWorld world;
+    private ReplayWorld world;
     private Location spawn;
 
     public static final int RECORDED_ID_LIMIT = 1 << 29;
@@ -42,17 +44,16 @@ public final class WorldActor extends AbstractActor implements WorldContext {
     @Override
     protected void configure() {
         onCreate(CraftReelProtocol.Tracks.WORLD_META, meta -> {
+            scene.getResourceManager().require(BaseResources.RECORDING, RecordingVersionHandler.KEY);
             id = meta.id();
-            world = DynamicWorld.builder()
-                .setName("replay-" + UUID.randomUUID())
-                .setEnvironment(World.Environment.valueOf(meta.environment().name()))
-                .setGameMode(GameMode.CREATIVE)
-                .create();
-            spawn = new Location(world.getBukkitWorld(),
+            ReplayPlatform platform = MinecraftPlatform.get().replay();
+            world = platform.createWorld(JavaPlugin.getProvidingPlugin(WorldActor.class),
+                World.Environment.valueOf(meta.environment().name()));
+            spawn = new Location(world.bukkitWorld(),
                 meta.spawnLocation().getX(), meta.spawnLocation().getY(), meta.spawnLocation().getZ());
 
-            World bukkit = world.getBukkitWorld();
-            bukkit.setGameRuleValue("doDaylightCycle", "false");
+            World bukkit = world.bukkitWorld();
+            platform.freezeTime(bukkit);
             pinWeather(bukkit);
 
             group.add(new Viewable() {
@@ -86,7 +87,7 @@ public final class WorldActor extends AbstractActor implements WorldContext {
         });
 
         onState(CraftReelProtocol.Tracks.WORLD_ENVIRONMENT, true, environment -> {
-            World bukkit = world.getBukkitWorld();
+            World bukkit = world.bukkitWorld();
             bukkit.setFullTime(environment.time());
             bukkit.setStorm(environment.storm());
             bukkit.setThundering(environment.thundering());
@@ -94,7 +95,7 @@ public final class WorldActor extends AbstractActor implements WorldContext {
         });
 
         onState(CraftReelProtocol.Tracks.WORLD_BORDER, true, state -> {
-            WorldBorder border = world.getBukkitWorld().getWorldBorder();
+            WorldBorder border = world.bukkitWorld().getWorldBorder();
             if (border.getCenter().getX() != state.centerX() || border.getCenter().getZ() != state.centerZ()) {
                 border.setCenter(state.centerX(), state.centerZ());
             }
@@ -111,11 +112,14 @@ public final class WorldActor extends AbstractActor implements WorldContext {
         });
 
         onDestroy(() -> {
+            if (world == null) {
+                return;
+            }
             for (SpectatorRegistry registry : scene.getResourceManager().getResources(BaseResources.SPECTATORS)) {
                 registry.purge(this);
             }
             scene.getResourceManager().unpublish(BaseResources.WORLD, id);
-            World bukkit = world.getBukkitWorld();
+            World bukkit = world.bukkitWorld();
             if (!bukkit.getPlayers().isEmpty()) {
                 Location fallback = Bukkit.getWorlds().get(0).getSpawnLocation();
                 for (Player player : new ArrayList<>(bukkit.getPlayers())) {
@@ -123,7 +127,7 @@ public final class WorldActor extends AbstractActor implements WorldContext {
                 }
             }
             group.clear();
-            DynamicWorldManager.DEFAULT.unload(world);
+            world.close();
         });
     }
 
@@ -138,7 +142,7 @@ public final class WorldActor extends AbstractActor implements WorldContext {
     }
 
     @Override
-    public @NotNull DynamicWorld world() {
+    public @NotNull ReplayWorld world() {
         return world;
     }
 
@@ -184,7 +188,7 @@ public final class WorldActor extends AbstractActor implements WorldContext {
 
         ViewerContexts.makeExclusive(scene.getResourceManager(), BaseResources.WORLD, this, player);
         Location at = player.getLocation();
-        at.setWorld(world.getBukkitWorld());
+        at.setWorld(world.bukkitWorld());
         handover.changeWorld(at);
         group.takeOver(player, handover);
     }

@@ -1,6 +1,6 @@
 package dev.tommyjs.craftreel.replay;
 
-import dev.tommyjs.craftreel.util.Identifier;
+import dev.tommyjs.craftreel.replay.base.handler.RecordingVersionHandler;
 import dev.tommyjs.craftreel.replay.event.PlayerJoinReplayEvent;
 import dev.tommyjs.craftreel.replay.event.PlayerLeaveReplayEvent;
 import dev.tommyjs.craftreel.replay.event.ReplayStartEvent;
@@ -8,6 +8,7 @@ import dev.tommyjs.craftreel.replay.event.ReplayStopEvent;
 import dev.tommyjs.craftreel.replay.handler.ReplayHandler;
 import dev.tommyjs.craftreel.replay.handler.SpectatorRegistry;
 import dev.tommyjs.craftreel.replay.reference.ViewerContext;
+import dev.tommyjs.craftreel.util.Identifier;
 import dev.tommyjs.reel.replay.ReplayCursorBuilder;
 import dev.tommyjs.reel.scene.ReplayScene;
 import dev.tommyjs.reel.scene.ReplaySceneBuilder;
@@ -79,6 +80,12 @@ public abstract class AbstractMinecraftReplay implements MinecraftReplay {
             sceneConfig.accept(sb);
         }
         this.scene = sb.build();
+        for (SceneHandler h : handlers) {
+            if (h instanceof RecordingVersionHandler version && version.failure() != null) {
+                scene.close();
+                throw new IllegalStateException(version.failure());
+            }
+        }
     }
 
     protected final void initialise() {

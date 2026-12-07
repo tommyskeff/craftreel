@@ -1,13 +1,12 @@
 package dev.tommyjs.craftreel.record.world;
 
+import dev.tommyjs.craftreel.platform.MinecraftPlatform;
+import dev.tommyjs.craftreel.platform.record.RecordPlatform;
+import dev.tommyjs.craftreel.platform.record.WorldListener;
 import dev.tommyjs.craftreel.protocol.chunk.ChunkSectionBlockEntities;
+import dev.tommyjs.craftreel.protocol.chunk.ChunkSectionContent;
 import dev.tommyjs.craftreel.record.MinecraftRecording;
-import dev.tommyjs.craftreel.record.nms.NmsAccess;
-import dev.tommyjs.craftreel.record.nms.WorldAccessListener;
 import dev.tommyjs.craftreel.util.Identifier;
-import dev.tommyjs.dynworld.block.BlockState;
-import dev.tommyjs.dynworld.region.CapturedRegion;
-import dev.tommyjs.dynworld.world.DynamicWorld;
 import org.bukkit.Chunk;
 import org.bukkit.World;
 
@@ -16,7 +15,7 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
-public final class WorldBlockRecorder implements WorldAccessListener {
+public final class WorldBlockRecorder implements WorldListener {
 
     private final MinecraftRecording recording;
     private final World world;
@@ -33,46 +32,36 @@ public final class WorldBlockRecorder implements WorldAccessListener {
     }
 
     public void captureLoadedChunks() {
-        DynamicWorld dyn = DynamicWorld.fromBukkit(world);
+        RecordPlatform platform = MinecraftPlatform.get().record();
+        int minSection = platform.minSectionY(world);
+        int maxSection = platform.maxSectionY(world);
         for (Chunk chunk : world.getLoadedChunks()) {
             int chunkX = chunk.getX();
             int chunkZ = chunk.getZ();
-
             if (!bounds.contains(chunkX, chunkZ)) {
                 continue;
             }
 
-            int minX = chunkX << 4;
-            int minZ = chunkZ << 4;
-            CapturedRegion area = CapturedRegion.capture(dyn, minX, 0, minZ, minX + 15, 255, minZ + 15, minX, 0, minZ);
             Map<Integer, Map<Integer, byte[]>> blockEntities = captureBlockEntities(chunk);
-
-            for (int sy = 0; sy < 16; sy++) {
-                if (sections.containsKey(sectionKey(chunkX, sy, chunkZ))) {
+            for (int sectionY = minSection; sectionY < maxSection; sectionY++) {
+                if (sections.containsKey(sectionKey(chunkX, sectionY, chunkZ))) {
                     continue;
                 }
-
-                if (area.getSectionNonAir(0, sy, 0) <= 0) {
+                int[] states = platform.readSection(chunk, sectionY);
+                if (states == null) {
                     continue;
                 }
-
-                char[] data = area.getSection(0, sy, 0);
-                if (data == null) {
-                    continue;
-                }
-
-                CapturedRegion mirror = new CapturedRegion(16, 16, 16, 0, 0, 0);
-                mirror.setSection(0, 0, 0, data.clone());
-                sections.put(sectionKey(chunkX, sy, chunkZ), WorldSection.create(recording, worldId, chunkX, sy,
-                    chunkZ, mirror, blockEntities.getOrDefault(sy, Map.of())));
+                sections.put(sectionKey(chunkX, sectionY, chunkZ), WorldSection.create(recording, worldId, chunkX,
+                    sectionY, chunkZ, states, blockEntities.getOrDefault(sectionY, Map.of())));
             }
         }
     }
 
     @Override
     public void onBlockChange(int x, int y, int z) {
+        RecordPlatform platform = MinecraftPlatform.get().record();
         int sectionY = y >> 4;
-        if (sectionY < 0 || sectionY > 15) {
+        if (sectionY < platform.minSectionY(world) || sectionY >= platform.maxSectionY(world)) {
             return;
         }
 
@@ -85,14 +74,12 @@ public final class WorldBlockRecorder implements WorldAccessListener {
         long key = sectionKey(chunkX, sectionY, chunkZ);
         WorldSection section = sections.get(key);
         if (section == null) {
-            CapturedRegion mirror = new CapturedRegion(16, 16, 16, 0, 0, 0);
-            mirror.setSection(0, 0, 0, new char[4096]);
-            section = WorldSection.create(recording, worldId, chunkX, sectionY, chunkZ, mirror, Map.of());
+            section = WorldSection.create(recording, worldId, chunkX, sectionY, chunkZ,
+                new int[ChunkSectionContent.SECTION_SIZE], Map.of());
             sections.put(key, section);
         }
 
-        BlockState after = NmsAccess.readBlockState(world, x, y, z);
-        section.applyBlock(x & 15, y & 15, z & 15, after);
+        section.applyBlock(x & 15, y & 15, z & 15, platform.readBlockState(world, x, y, z));
         pendingBlockEntities.add(blockKey(x, y, z));
     }
 
@@ -109,7 +96,8 @@ public final class WorldBlockRecorder implements WorldAccessListener {
             if (section == null || !world.isChunkLoaded(x >> 4, z >> 4)) {
                 continue;
             }
-            section.applyBlockEntity(x & 15, y & 15, z & 15, NmsAccess.readBlockEntity(world, x, y, z));
+            section.applyBlockEntity(x & 15, y & 15, z & 15,
+                MinecraftPlatform.get().record().readBlockEntity(world, x, y, z));
         }
         pendingBlockEntities.clear();
     }
@@ -120,7 +108,7 @@ public final class WorldBlockRecorder implements WorldAccessListener {
             int x = state.getX();
             int y = state.getY();
             int z = state.getZ();
-            byte[] nbt = NmsAccess.readBlockEntity(world, x, y, z);
+            byte[] nbt = MinecraftPlatform.get().record().readBlockEntity(world, x, y, z);
             if (nbt != null) {
                 bySection.computeIfAbsent(y >> 4, ignored -> new HashMap<>())
                     .put(ChunkSectionBlockEntities.index(x, y, z), nbt);

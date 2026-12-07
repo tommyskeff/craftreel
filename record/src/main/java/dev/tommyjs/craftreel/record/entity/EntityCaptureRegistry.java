@@ -1,20 +1,20 @@
 package dev.tommyjs.craftreel.record.entity;
 
-import dev.tommyjs.craftreel.util.Identifier;
+import dev.tommyjs.craftreel.platform.record.WorldListener;
 import dev.tommyjs.craftreel.record.MinecraftRecording;
 import dev.tommyjs.craftreel.record.event.EntityRecordEvent;
-import dev.tommyjs.craftreel.record.nms.NmsAccess;
-import dev.tommyjs.craftreel.record.nms.WorldAccessListener;
 import dev.tommyjs.craftreel.record.world.ChunkBounds;
+import dev.tommyjs.craftreel.util.Identifier;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-public final class EntityCaptureRegistry implements WorldAccessListener {
+public final class EntityCaptureRegistry implements WorldListener {
 
     private final MinecraftRecording recording;
     private final Identifier worldId;
@@ -54,19 +54,13 @@ public final class EntityCaptureRegistry implements WorldAccessListener {
     }
 
     @Override
-    public void onEntityAdd(Object nmsEntity) {
-        Entity entity = NmsAccess.getBukkitEntity(nmsEntity);
-        if (entity != null) {
-            add(entity);
-        }
+    public void onEntityAdd(@NotNull Entity entity) {
+        add(entity);
     }
 
     @Override
-    public void onEntityRemove(Object nmsEntity) {
-        Entity entity = NmsAccess.getBukkitEntity(nmsEntity);
-        if (entity != null) {
-            release(entity);
-        }
+    public void onEntityRemove(@NotNull Entity entity) {
+        release(entity);
     }
 
     public void tickAll() {

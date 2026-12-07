@@ -1,5 +1,8 @@
 package dev.tommyjs.craftreel.record;
 
+import dev.tommyjs.craftreel.platform.MinecraftPlatform;
+import dev.tommyjs.craftreel.protocol.CraftReelProtocol;
+import dev.tommyjs.craftreel.protocol.recording.RecordingMeta;
 import dev.tommyjs.craftreel.record.event.RecordingStartEvent;
 import dev.tommyjs.craftreel.record.event.RecordingStopEvent;
 import dev.tommyjs.reel.recorder.ReelRecorder;
@@ -32,6 +35,9 @@ public class MinecraftRecordingImpl implements MinecraftRecording {
     public MinecraftRecordingImpl(Plugin plugin, ReelRecorder recorder) {
         this.plugin = plugin;
         this.recorder = recorder;
+        MinecraftPlatform platform = MinecraftPlatform.get();
+        recorder.createEntity(CraftReelProtocol.Entities.RECORDING).recordState(CraftReelProtocol.Tracks.RECORDING_META,
+            new RecordingMeta(platform.protocolVersion(), platform.minecraftVersion()));
     }
 
     @Override
