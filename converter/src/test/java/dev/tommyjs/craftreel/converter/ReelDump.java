@@ -15,7 +15,7 @@ record ReelDump(long totalFrames, List<Step> steps) {
     static ReelDump read(Path file) {
         List<Step> steps = new ArrayList<>();
         long total;
-        try (ReplayCursor cursor = ReplayCursor.fromFile(file, ReelRegistries.current())) {
+        try (ReplayCursor cursor = ReplayCursor.fromFile(file, ReelRegistries.DEFAULT.current())) {
             total = cursor.totalFrames();
             long[] frame = {0};
             cursor.addListener(update -> {

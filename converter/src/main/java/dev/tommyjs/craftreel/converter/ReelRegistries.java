@@ -31,28 +31,39 @@ public final class ReelRegistries {
         CraftReelProtocol.Tracks.PARTICLE.identifier()
     );
 
-    private static TrackRegistry current;
-    private static TrackRegistry legacy;
+    public static final ReelRegistries DEFAULT = new ReelRegistries(CraftReelProtocol.defaultTrackRegistry().build());
 
-    private ReelRegistries() {
+    private final TrackRegistry current;
+    private final TrackRegistry legacy;
+
+    private ReelRegistries(@NotNull TrackRegistry current) {
+        this.current = current;
+        this.legacy = buildLegacy(current);
     }
 
-    public static synchronized @NotNull TrackRegistry current() {
-        if (current == null) {
-            current = CraftReelProtocol.defaultTrackRegistry().build();
+    public static @NotNull ReelRegistries with(@NotNull TrackRegistry tracks) {
+        TrackRegistry defaults = DEFAULT.current;
+        TrackRegistry.Builder builder = TrackRegistry.builder();
+        for (String trackId : defaults.trackIds()) {
+            copy(builder, defaults.get(trackId));
         }
+        for (String trackId : tracks.trackIds()) {
+            if (defaults.get(trackId) == null) {
+                copy(builder, tracks.get(trackId));
+            }
+        }
+        return new ReelRegistries(builder.build());
+    }
+
+    public @NotNull TrackRegistry current() {
         return current;
     }
 
-    public static synchronized @NotNull TrackRegistry legacy() {
-        if (legacy == null) {
-            legacy = buildLegacy();
-        }
+    public @NotNull TrackRegistry legacy() {
         return legacy;
     }
 
-    private static TrackRegistry buildLegacy() {
-        TrackRegistry registry = current();
+    private static TrackRegistry buildLegacy(TrackRegistry registry) {
         TrackRegistry.Builder builder = TrackRegistry.builder();
         for (String trackId : registry.trackIds()) {
             if (CHANGED_TRACKS.contains(trackId) || trackId.equals(CraftReelProtocol.Tracks.RECORDING_META.identifier())) {

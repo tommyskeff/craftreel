@@ -3,8 +3,8 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":craftreel-common"))
-    implementation("dev.tommyjs.arcade:mcv-mappings:0.1.1")
+    api(project(":craftreel-common"))
+    api("dev.tommyjs.arcade:mcv-mappings:0.1.1")
     implementation("com.github.retrooper:packetevents-api:2.14.0")
     implementation("com.github.retrooper:packetevents-netty-common:2.14.0")
     implementation("net.kyori:adventure-api:4.26.1")
