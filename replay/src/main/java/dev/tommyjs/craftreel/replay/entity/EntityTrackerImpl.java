@@ -170,6 +170,21 @@ class EntityTrackerImpl implements EntityTracker {
 
     @Override
     public void tick() {
+        List<Player> snapshot = onlineViewers();
+        for (AbstractVirtualEntity entity : entities.values()) {
+            entity.tick(snapshot);
+        }
+    }
+
+    @Override
+    public void refreshVisibility() {
+        List<Player> snapshot = onlineViewers();
+        for (AbstractVirtualEntity entity : entities.values()) {
+            entity.refreshVisibility(snapshot);
+        }
+    }
+
+    private List<Player> onlineViewers() {
         List<UUID> offline = new ArrayList<>();
         for (Map.Entry<UUID, Player> entry : viewers.entrySet()) {
             if (!entry.getValue().isOnline()) {
@@ -185,10 +200,7 @@ class EntityTrackerImpl implements EntityTracker {
             }
         }
 
-        List<Player> snapshot = new ArrayList<>(viewers.values());
-        for (AbstractVirtualEntity entity : entities.values()) {
-            entity.tick(snapshot);
-        }
+        return new ArrayList<>(viewers.values());
     }
 
 }

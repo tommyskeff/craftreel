@@ -54,4 +54,6 @@ public interface EntityTracker {
 
     void tick();
 
+    void refreshVisibility();
+
 }

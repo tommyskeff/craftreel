@@ -33,6 +33,8 @@ public interface ReplayPlatform {
 
     int healthMetadataIndex();
 
+    double maxBorderDiameter();
+
     @Nullable PaintingSize paintingSize(int variant);
 
     boolean isChunkSent(@NotNull Player player, int chunkX, int chunkZ);

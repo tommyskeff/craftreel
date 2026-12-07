@@ -40,6 +40,8 @@ import java.util.UUID;
 
 public final class ModernReplayPlatform implements ReplayPlatform {
 
+    private static final double MAX_BORDER_DIAMETER = 5.9999968E7;
+
     private static final int MIN_Y = -64;
     private static final int MAX_Y = 320;
     private static final int PIXELS_PER_BLOCK = 16;
@@ -120,6 +122,11 @@ public final class ModernReplayPlatform implements ReplayPlatform {
     @Override
     public int healthMetadataIndex() {
         return LivingEntity.DATA_HEALTH_ID.id();
+    }
+
+    @Override
+    public double maxBorderDiameter() {
+        return MAX_BORDER_DIAMETER;
     }
 
     @Override

@@ -31,6 +31,8 @@ import java.util.UUID;
 
 public final class LegacyReplayPlatform implements ReplayPlatform {
 
+    private static final double MAX_BORDER_DIAMETER = 6.0E7;
+
     private static final short GRAY_DYE = 8;
     private static final short LIME_DYE = 10;
     private static final short RED_DYE = 1;
@@ -108,6 +110,11 @@ public final class LegacyReplayPlatform implements ReplayPlatform {
     @Override
     public int healthMetadataIndex() {
         return HEALTH_METADATA_INDEX;
+    }
+
+    @Override
+    public double maxBorderDiameter() {
+        return MAX_BORDER_DIAMETER;
     }
 
     @Override
