@@ -7,9 +7,15 @@ import dev.tommyjs.craftreel.replay.reference.WorldContext;
 import dev.tommyjs.reel.scene.player.PlaybackListener;
 import dev.tommyjs.reel.scene.player.PlaybackState;
 import dev.tommyjs.reel.scene.player.ScenePlayer;
+import org.bukkit.Bukkit;
+import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.NotNull;
 
 public class WorldFreezeHandler extends ReplayHandler {
+
+    private static final long VISIBILITY_INTERVAL_TICKS = 5L;
+
+    private BukkitTask visibilityTask;
 
     @Override
     public void onPlayerReady(@NotNull ScenePlayer player) {
@@ -28,6 +34,25 @@ public class WorldFreezeHandler extends ReplayHandler {
                 }
             }
         });
+        visibilityTask = Bukkit.getScheduler().runTaskTimer(getReplay().getPlugin(), () -> refreshWhilePaused(player),
+            VISIBILITY_INTERVAL_TICKS, VISIBILITY_INTERVAL_TICKS);
+    }
+
+    @Override
+    protected void onStop() {
+        if (visibilityTask != null) {
+            visibilityTask.cancel();
+            visibilityTask = null;
+        }
+    }
+
+    private void refreshWhilePaused(ScenePlayer player) {
+        if (player.isPlaying()) {
+            return;
+        }
+        for (WorldContext world : getReplay().getScene().getResourceManager().getResources(BaseResources.WORLD)) {
+            world.tracker().refreshVisibility();
+        }
     }
 
 }

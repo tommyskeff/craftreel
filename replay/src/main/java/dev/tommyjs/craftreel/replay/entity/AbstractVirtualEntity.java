@@ -376,6 +376,16 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
         }
     }
 
+    void refreshVisibility(@NotNull Collection<Player> viewers) {
+        lock.lock();
+        try {
+            pruneDepartedViewers(viewers);
+            updateVisibility(viewers);
+        } finally {
+            lock.unlock();
+        }
+    }
+
     private void pruneDepartedViewers(@NotNull Collection<Player> viewers) {
         Set<UUID> viewerUuids = new HashSet<>();
         for (Player p : viewers) {

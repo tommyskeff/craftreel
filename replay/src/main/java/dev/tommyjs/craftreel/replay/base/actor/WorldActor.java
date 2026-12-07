@@ -105,9 +105,11 @@ public final class WorldActor extends AbstractActor implements WorldContext {
             if (border.getWarningTime() != state.warningSeconds()) {
                 border.setWarningTime(state.warningSeconds());
             }
-            border.setSize(state.diameter());
+            double maxDiameter = MinecraftPlatform.get().replay().maxBorderDiameter();
+            border.setSize(Math.min(state.diameter(), maxDiameter));
             if (state.resizing()) {
-                border.setSize(state.targetDiameter(), Math.max(1L, Math.round(state.remainingMillis() / MILLIS_PER_SECOND)));
+                border.setSize(Math.min(state.targetDiameter(), maxDiameter),
+                    Math.max(1L, Math.round(state.remainingMillis() / MILLIS_PER_SECOND)));
             }
         });
 
