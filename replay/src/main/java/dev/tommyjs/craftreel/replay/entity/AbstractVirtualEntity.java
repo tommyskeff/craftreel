@@ -21,7 +21,6 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEn
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityRelativeMoveAndRotation;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityRotation;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityStatus;
-import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityTeleport;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityVelocity;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerHurtAnimation;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSetPassengers;
@@ -85,7 +84,7 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
 
     private EntityPose pose;
     private boolean smooth;
-    private Vector3d velocity;
+    private @Nullable EntityVelocity velocity;
     private List<EntityData<?>> metadata;
     private List<Equipment> equipment;
     private @Nullable Integer vehicleId;
@@ -99,7 +98,6 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
     private boolean positionDirty;
     private boolean metadataDirty;
     private boolean equipmentDirty;
-    private boolean velocityDirty;
     private boolean attachDirty;
 
     private boolean established;
@@ -116,7 +114,6 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
         this.tracker = tracker;
         this.entityId = entityId;
         this.pose = pose;
-        this.velocity = new Vector3d();
         this.metadata = List.of();
         this.equipment = List.of();
         this.present = true;
@@ -133,6 +130,21 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
 
     protected boolean tracksHealth() {
         return false;
+    }
+
+    /**
+     * Whether the client simulates this entity's motion itself, so it needs its last velocity again
+     * when it is respawned or resumed. Otherwise velocity is a one-shot impulse.
+     */
+    protected boolean retainsVelocity() {
+        return false;
+    }
+
+    private @NotNull EntityVelocity velocity() {
+        if (velocity == null) {
+            velocity = new EntityVelocity(retainsVelocity());
+        }
+        return velocity;
     }
 
     protected void onShow(@NotNull Player viewer) {}
@@ -204,8 +216,7 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
     public void setVelocity(@NotNull Vector3d velocity) {
         lock.lock();
         try {
-            this.velocity = velocity;
-            this.velocityDirty = true;
+            velocity().set(velocity);
         } finally {
             lock.unlock();
         }
@@ -318,7 +329,7 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
         try {
             this.frozen = false;
             this.established = false;
-            this.velocityDirty = true;
+            velocity().resume();
         } finally {
             lock.unlock();
         }
@@ -440,8 +451,9 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
         if (equipmentDirty) {
             forEachViewer(this::sendEquipment);
         }
-        if (velocityDirty && !frozen) {
-            broadcast(new WrapperPlayServerEntityVelocity(entityId, velocity));
+        Vector3d pendingVelocity = velocity().pending(frozen);
+        if (pendingVelocity != null) {
+            broadcast(new WrapperPlayServerEntityVelocity(entityId, pendingVelocity));
         }
         if (attachDirty) {
             if (serverVersion().isOlderThan(ServerVersion.V_1_9)) {
@@ -459,14 +471,18 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
 
     private void pinFrozen() {
         broadcast(new WrapperPlayServerEntityVelocity(entityId, new Vector3d()));
-        broadcast(new WrapperPlayServerEntityTeleport(entityId, location(), true));
+        // the client takes the pinned position as its new base for relative moves
+        encX = toFixedPoint(pose.x());
+        encY = toFixedPoint(pose.y());
+        encZ = toFixedPoint(pose.z());
+        broadcast(EntityPositionPackets.absolute(serverVersion(), entityId, encodedLocation(pose.yaw(), pose.pitch())));
     }
 
     private void clearDirty() {
         positionDirty = false;
         metadataDirty = false;
         equipmentDirty = false;
-        velocityDirty = false;
+        velocity().endTick();
         attachDirty = false;
         respawnDirty = false;
         wasFrozen = frozen;
@@ -480,6 +496,9 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
         int pitchByte = toAngle(target.pitch());
         int headByte = toAngle(target.headYaw());
 
+        if (!useSmooth) {
+            velocity().jump();
+        }
         if (!useSmooth || !established) {
             doTeleport(target, yawByte, pitchByte, headByte);
             return;
@@ -557,8 +576,8 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
         sinceTeleport = 0;
         established = true;
 
-        Location loc = new Location(target.x(), target.y(), target.z(), target.yaw(), target.pitch());
-        WrapperPlayServerEntityTeleport tpPacket = new WrapperPlayServerEntityTeleport(entityId, loc, true);
+        // send the encoded position so the client's base for relative moves matches encX/encY/encZ
+        PacketWrapper<?> tpPacket = EntityPositionPackets.absolute(serverVersion(), entityId, encodedLocation(target.yaw(), target.pitch()));
         WrapperPlayServerEntityHeadLook headPacket = new WrapperPlayServerEntityHeadLook(entityId, target.headYaw());
         forEachViewer(player -> {
             send(player, tpPacket);
@@ -573,8 +592,7 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
         }
         sendEquipment(player);
         send(player, new WrapperPlayServerEntityHeadLook(entityId, pose.headYaw()));
-        Vector3d vel = frozen ? new Vector3d() : velocity;
-        send(player, new WrapperPlayServerEntityVelocity(entityId, vel));
+        send(player, new WrapperPlayServerEntityVelocity(entityId, velocity().forSpawn(frozen)));
         if (vehicleId != null) {
             send(player, passengersPacket(vehicleId));
         }
@@ -644,10 +662,8 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
     }
 
     private void resync(@NotNull Player player) {
-        Location at = established
-            ? new Location(encX / FIXED, encY / FIXED, encZ / FIXED, fromAngle(encYaw), fromAngle(encPitch))
-            : location();
-        send(player, new WrapperPlayServerEntityTeleport(entityId, at, true));
+        Location at = established ? encodedLocation(fromAngle(encYaw), fromAngle(encPitch)) : location();
+        send(player, EntityPositionPackets.absolute(serverVersion(), entityId, at));
         send(player, new WrapperPlayServerEntityHeadLook(entityId, established ? fromAngle(encHead) : pose.headYaw()));
         if (!metadata.isEmpty()) {
             send(player, new WrapperPlayServerEntityMetadata(entityId, metadata));
@@ -720,6 +736,10 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
                 type == EntityAnimationType.SWING_MAIN_ARM ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND, SWING);
         }
         return new WrapperPlayServerEntityAnimation(entityId, type);
+    }
+
+    private @NotNull Location encodedLocation(float yaw, float pitch) {
+        return new Location(encX / FIXED, encY / FIXED, encZ / FIXED, yaw, pitch);
     }
 
     protected static @NotNull ServerVersion serverVersion() {

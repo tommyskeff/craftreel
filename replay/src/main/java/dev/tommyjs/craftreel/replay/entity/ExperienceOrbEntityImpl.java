@@ -55,4 +55,9 @@ class ExperienceOrbEntityImpl extends AbstractVirtualEntity implements Experienc
         return true;
     }
 
+    @Override
+    protected boolean retainsVelocity() {
+        return true;
+    }
+
 }
