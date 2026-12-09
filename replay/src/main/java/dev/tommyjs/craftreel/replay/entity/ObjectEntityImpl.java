@@ -44,4 +44,9 @@ class ObjectEntityImpl extends AbstractVirtualEntity implements ObjectEntity {
         return isClientSimulated(type);
     }
 
+    @Override
+    protected boolean retainsVelocity() {
+        return isClientSimulated(type);
+    }
+
 }

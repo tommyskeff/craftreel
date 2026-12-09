@@ -85,7 +85,7 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
 
     private EntityPose pose;
     private boolean smooth;
-    private Vector3d velocity;
+    private @Nullable EntityVelocity velocity;
     private List<EntityData<?>> metadata;
     private List<Equipment> equipment;
     private @Nullable Integer vehicleId;
@@ -99,7 +99,6 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
     private boolean positionDirty;
     private boolean metadataDirty;
     private boolean equipmentDirty;
-    private boolean velocityDirty;
     private boolean attachDirty;
 
     private boolean established;
@@ -116,7 +115,6 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
         this.tracker = tracker;
         this.entityId = entityId;
         this.pose = pose;
-        this.velocity = new Vector3d();
         this.metadata = List.of();
         this.equipment = List.of();
         this.present = true;
@@ -133,6 +131,21 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
 
     protected boolean tracksHealth() {
         return false;
+    }
+
+    /**
+     * Whether the client simulates this entity's motion itself, so it needs its last velocity again
+     * when it is respawned or resumed. Otherwise velocity is a one-shot impulse.
+     */
+    protected boolean retainsVelocity() {
+        return false;
+    }
+
+    private @NotNull EntityVelocity velocity() {
+        if (velocity == null) {
+            velocity = new EntityVelocity(retainsVelocity());
+        }
+        return velocity;
     }
 
     protected void onShow(@NotNull Player viewer) {}
@@ -204,8 +217,7 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
     public void setVelocity(@NotNull Vector3d velocity) {
         lock.lock();
         try {
-            this.velocity = velocity;
-            this.velocityDirty = true;
+            velocity().set(velocity);
         } finally {
             lock.unlock();
         }
@@ -318,7 +330,7 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
         try {
             this.frozen = false;
             this.established = false;
-            this.velocityDirty = true;
+            velocity().resume();
         } finally {
             lock.unlock();
         }
@@ -440,8 +452,9 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
         if (equipmentDirty) {
             forEachViewer(this::sendEquipment);
         }
-        if (velocityDirty && !frozen) {
-            broadcast(new WrapperPlayServerEntityVelocity(entityId, velocity));
+        Vector3d pendingVelocity = velocity().pending(frozen);
+        if (pendingVelocity != null) {
+            broadcast(new WrapperPlayServerEntityVelocity(entityId, pendingVelocity));
         }
         if (attachDirty) {
             if (serverVersion().isOlderThan(ServerVersion.V_1_9)) {
@@ -466,7 +479,7 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
         positionDirty = false;
         metadataDirty = false;
         equipmentDirty = false;
-        velocityDirty = false;
+        velocity().endTick();
         attachDirty = false;
         respawnDirty = false;
         wasFrozen = frozen;
@@ -480,6 +493,9 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
         int pitchByte = toAngle(target.pitch());
         int headByte = toAngle(target.headYaw());
 
+        if (!useSmooth) {
+            velocity().jump();
+        }
         if (!useSmooth || !established) {
             doTeleport(target, yawByte, pitchByte, headByte);
             return;
@@ -573,8 +589,7 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
         }
         sendEquipment(player);
         send(player, new WrapperPlayServerEntityHeadLook(entityId, pose.headYaw()));
-        Vector3d vel = frozen ? new Vector3d() : velocity;
-        send(player, new WrapperPlayServerEntityVelocity(entityId, vel));
+        send(player, new WrapperPlayServerEntityVelocity(entityId, velocity().forSpawn(frozen)));
         if (vehicleId != null) {
             send(player, passengersPacket(vehicleId));
         }
