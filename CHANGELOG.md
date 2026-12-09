@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.2](https://github.com/tommyskeff/craftreel/compare/0.10.1...0.10.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **replay:** fix modern playback for legacy and modern viewers ([#42](https://github.com/tommyskeff/craftreel/issues/42)) ([d4b6201](https://github.com/tommyskeff/craftreel/commit/d4b6201dc3f5ef6d77dd8836f44f6c11d79cbd1d))
+
 ## [0.10.1](https://github.com/tommyskeff/craftreel/compare/0.10.0...0.10.1) (2026-12-07)
 
 
