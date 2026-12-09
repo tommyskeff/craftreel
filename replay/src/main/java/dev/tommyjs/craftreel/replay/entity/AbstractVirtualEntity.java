@@ -21,7 +21,6 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEn
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityRelativeMoveAndRotation;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityRotation;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityStatus;
-import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityTeleport;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityVelocity;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerHurtAnimation;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSetPassengers;
@@ -472,7 +471,11 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
 
     private void pinFrozen() {
         broadcast(new WrapperPlayServerEntityVelocity(entityId, new Vector3d()));
-        broadcast(new WrapperPlayServerEntityTeleport(entityId, location(), true));
+        // the client takes the pinned position as its new base for relative moves
+        encX = toFixedPoint(pose.x());
+        encY = toFixedPoint(pose.y());
+        encZ = toFixedPoint(pose.z());
+        broadcast(EntityPositionPackets.absolute(serverVersion(), entityId, encodedLocation(pose.yaw(), pose.pitch())));
     }
 
     private void clearDirty() {
@@ -573,8 +576,8 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
         sinceTeleport = 0;
         established = true;
 
-        Location loc = new Location(target.x(), target.y(), target.z(), target.yaw(), target.pitch());
-        WrapperPlayServerEntityTeleport tpPacket = new WrapperPlayServerEntityTeleport(entityId, loc, true);
+        // send the encoded position so the client's base for relative moves matches encX/encY/encZ
+        PacketWrapper<?> tpPacket = EntityPositionPackets.absolute(serverVersion(), entityId, encodedLocation(target.yaw(), target.pitch()));
         WrapperPlayServerEntityHeadLook headPacket = new WrapperPlayServerEntityHeadLook(entityId, target.headYaw());
         forEachViewer(player -> {
             send(player, tpPacket);
@@ -659,10 +662,8 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
     }
 
     private void resync(@NotNull Player player) {
-        Location at = established
-            ? new Location(encX / FIXED, encY / FIXED, encZ / FIXED, fromAngle(encYaw), fromAngle(encPitch))
-            : location();
-        send(player, new WrapperPlayServerEntityTeleport(entityId, at, true));
+        Location at = established ? encodedLocation(fromAngle(encYaw), fromAngle(encPitch)) : location();
+        send(player, EntityPositionPackets.absolute(serverVersion(), entityId, at));
         send(player, new WrapperPlayServerEntityHeadLook(entityId, established ? fromAngle(encHead) : pose.headYaw()));
         if (!metadata.isEmpty()) {
             send(player, new WrapperPlayServerEntityMetadata(entityId, metadata));
@@ -735,6 +736,10 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
                 type == EntityAnimationType.SWING_MAIN_ARM ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND, SWING);
         }
         return new WrapperPlayServerEntityAnimation(entityId, type);
+    }
+
+    private @NotNull Location encodedLocation(float yaw, float pitch) {
+        return new Location(encX / FIXED, encY / FIXED, encZ / FIXED, yaw, pitch);
     }
 
     protected static @NotNull ServerVersion serverVersion() {
