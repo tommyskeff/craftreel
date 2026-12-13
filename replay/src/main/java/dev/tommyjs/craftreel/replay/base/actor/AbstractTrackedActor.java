@@ -16,6 +16,7 @@ import dev.tommyjs.craftreel.protocol.entity.EntityMetadata;
 import dev.tommyjs.craftreel.protocol.entity.EntityMetadataValue;
 import dev.tommyjs.craftreel.protocol.item.ItemStack;
 import dev.tommyjs.craftreel.replay.base.BaseResources;
+import dev.tommyjs.craftreel.replay.base.EntityOverrides;
 import dev.tommyjs.craftreel.replay.entity.EntityPose;
 import dev.tommyjs.craftreel.replay.entity.EntityTracker;
 import dev.tommyjs.craftreel.replay.entity.PlayerEntity;
@@ -129,6 +130,9 @@ public abstract class AbstractTrackedActor extends AbstractActor {
         onDestroy(() -> {
             if (entityKey != null) {
                 scene.getResourceManager().unpublish(BaseResources.ENTITY_ID, entityKey);
+                if (entity != null) {
+                    EntityOverrides.of(scene.getResourceManager()).detach(entityKey, entity);
+                }
             }
             if (tracker != null && entity != null) {
                 tracker.remove(entity);
@@ -148,6 +152,7 @@ public abstract class AbstractTrackedActor extends AbstractActor {
             player.setTablistLinger(config.tablistLinger());
         }
         scene.getResourceManager().publish(BaseResources.ENTITY_ID, id, (IntSupplier) entity::entityId);
+        EntityOverrides.of(scene.getResourceManager()).attach(id, entity);
         onEntitySpawned(entity);
     }
 

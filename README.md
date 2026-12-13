@@ -150,6 +150,30 @@ To customise playback, swap out handlers (`removeHandlers` / `replaceHandlers` /
 expose replay controls (play/pause, seek, speed) — see
 [`replay/base`](replay/src/main/java/dev/tommyjs/craftreel/replay/base).
 
+To change how a replayed entity looks, such as making the players of one team
+glow or giving a mob a name, layer an `EntityOverride` over it. Look the entity
+up by its recorded id (see [Recording](#recording)). The entity's actor merges
+the override into every metadata and equipment packet it sends, so recorded
+changes keep their own values: a glowing override leaves the recorded sneaking
+and burning flags as they were. Overrides last for the whole replay, including
+after a seek, until you clear them. Clearing a value that was never recorded
+respawns the entity for its viewers so the client drops it.
+
+```java
+EntityOverrides overrides = EntityOverrides.of(replay);
+overrides.update(recordedId, override -> override
+    .withGlowing(true)
+    .withCustomName(Component.text("Red team", NamedTextColor.RED))
+    .withCustomNameVisible(true)
+    .withEquipment(EquipmentSlot.HELMET, redHelmet));
+
+overrides.clear(recordedId);
+```
+
+`withFlag` sets any bit of the entity flags byte, `withMetadata` sets any other
+metadata value, and `withCustomName` and `withCustomNameVisible` use the server
+version's format.
+
 ## Converting recordings
 
 `reel-convert` converts a recording between 1.8 and 26.3, and upgrades
