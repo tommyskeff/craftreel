@@ -2,7 +2,10 @@ package dev.tommyjs.craftreel.platform.v1_8.record;
 
 import dev.tommyjs.craftreel.platform.record.WorldHook;
 import dev.tommyjs.craftreel.platform.record.WorldListener;
+import dev.tommyjs.craftreel.protocol.block.BlockBreakProgress;
 import dev.tommyjs.craftreel.protocol.world.ParticleEvent;
+import dev.tommyjs.craftreel.protocol.world.SoundEvent;
+import dev.tommyjs.craftreel.protocol.world.WorldEvent;
 import org.jetbrains.annotations.NotNull;
 
 import java.lang.reflect.InvocationHandler;
@@ -159,15 +162,15 @@ public final class WorldAccessDispatcher implements InvocationHandler, WorldHook
                 break;
             }
             case SOUND:
-                listener.onSound((String) args[0], (double) args[1], (double) args[2], (double) args[3],
-                    (float) args[4], (float) args[5]);
+                deliver(listener, new SoundEvent((String) args[0], (double) args[1], (double) args[2],
+                    (double) args[3], (float) args[4], (float) args[5]));
                 break;
             case SOUND_PLAYER:
-                listener.onSound((String) args[1], (double) args[2], (double) args[3], (double) args[4],
-                    (float) args[5], (float) args[6]);
+                deliver(listener, new SoundEvent((String) args[1], (double) args[2], (double) args[3],
+                    (double) args[4], (float) args[5], (float) args[6]));
                 break;
             case PARTICLE:
-                listener.onParticle(new ParticleEvent(particleName(NmsAccess.particleName((int) args[0]), (int[]) args[8]),
+                deliver(listener, new ParticleEvent(particleName(NmsAccess.particleName((int) args[0]), (int[]) args[8]),
                     null, (double) args[2], (double) args[3], (double) args[4], (float) (double) args[5],
                     (float) (double) args[6], (float) (double) args[7], 1f, 0));
                 break;
@@ -179,21 +182,27 @@ public final class WorldAccessDispatcher implements InvocationHandler, WorldHook
                 break;
             case WORLD_EVENT: {
                 int[] pos = pos(args[1]);
-                listener.onWorldEvent((int) args[0], pos[0], pos[1], pos[2], (int) args[2]);
+                deliver(listener, new WorldEvent((int) args[0], pos[0], pos[1], pos[2], (int) args[2]));
                 break;
             }
             case WORLD_EVENT_PLAYER: {
                 int[] pos = pos(args[2]);
-                listener.onWorldEvent((int) args[1], pos[0], pos[1], pos[2], (int) args[3]);
+                deliver(listener, new WorldEvent((int) args[1], pos[0], pos[1], pos[2], (int) args[3]));
                 break;
             }
             case BLOCK_BREAK: {
                 int[] pos = pos(args[1]);
-                listener.onBlockBreak((int) args[0], pos[0], pos[1], pos[2], (int) args[2]);
+                deliver(listener, new BlockBreakProgress((int) args[0], pos[0], pos[1], pos[2], (int) args[2]));
                 break;
             }
             default:
                 break;
+        }
+    }
+
+    private static void deliver(WorldListener listener, Object effect) {
+        if (listener.acceptEffect(null, effect)) {
+            WorldListener.deliver(listener, effect);
         }
     }
 

@@ -8,4 +8,8 @@ public interface WorldHook {
 
     void removeListener(@NotNull WorldListener listener);
 
+    default boolean capturesExplosions() {
+        return false;
+    }
+
 }

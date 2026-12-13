@@ -94,6 +94,35 @@ has just become a spectator, release it; it leaves the replay at that frame:
 worldRecorder.release(player);
 ```
 
+The world recorder also captures sounds, particles, world events, block break
+progress and explosions. On 26.3 it reads them from the packets that players in
+the world receive, so an effect that a plugin sends to one player or one team is
+captured too. On 1.8 it captures the effects that the world plays for everyone
+nearby, and explosions from `ExplosionPrimeEvent`.
+
+Cancel `EffectCaptureEvent` to leave an effect out. `getRecipient()` is the
+player the packet was sent to (`null` on 1.8), and `getEffect()` is a
+`SoundEvent`, `ParticleEvent`, `WorldEvent`, `BlockBreakProgress` or
+`ExplosionEvent`. The event fires once for each player who receives the effect,
+and the effect is recorded once if any of those copies is kept:
+
+```java
+@EventHandler
+public void onEffectCapture(EffectCaptureEvent event) {
+    Player recipient = event.getRecipient();
+    if (recipient != null && hiddenTeam.contains(recipient)) {
+        event.setCancelled(true);
+    }
+}
+```
+
+To record effects only by hand, turn capture off with
+`worldRecorder.setCapturingEffects(false)` and call `recordSound`,
+`recordParticle`, `recordWorldEvent` and `recordExplosion`. Use
+`recordExplosion` for an explosion that has no `ExplosionPrimeEvent` on 1.8,
+such as one from a custom explosion implementation. On 26.3, call it only for
+explosions that send no explosion packet, or the explosion is recorded twice.
+
 The text-layer recorders capture HUD elements as Adventure components. Each has
 an `attachDefault(recording)` for the common single-instance case:
 
