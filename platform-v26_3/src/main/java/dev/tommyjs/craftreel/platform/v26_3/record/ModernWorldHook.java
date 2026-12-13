@@ -19,6 +19,7 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerBl
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerBlockEntityData;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEffect;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntitySoundEffect;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerExplosion;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerParticle;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSoundEffect;
 import dev.tommyjs.craftreel.platform.record.WorldHook;
@@ -64,7 +65,8 @@ final class ModernWorldHook implements WorldHook {
         PacketType.Play.Server.ENTITY_SOUND_EFFECT,
         PacketType.Play.Server.PARTICLE,
         PacketType.Play.Server.EFFECT,
-        PacketType.Play.Server.BLOCK_BREAK_ANIMATION
+        PacketType.Play.Server.BLOCK_BREAK_ANIMATION,
+        PacketType.Play.Server.EXPLOSION
     );
 
     private final Plugin plugin;
@@ -73,7 +75,7 @@ final class ModernWorldHook implements WorldHook {
     private final CopyOnWriteArrayList<WorldListener> listeners = new CopyOnWriteArrayList<>();
     private final Queue<BlockPos> offThreadChanges = new ConcurrentLinkedQueue<>();
     private final Queue<PendingEffect> effects = new ConcurrentLinkedQueue<>();
-    private final EffectDeduplicator deduplicator = new EffectDeduplicator(DEDUPLICATE_TICKS);
+    private final EffectRouter router = new EffectRouter(DEDUPLICATE_TICKS);
 
     private Listener bukkitListener;
     private PacketListenerCommon packetListener;
@@ -96,6 +98,7 @@ final class ModernWorldHook implements WorldHook {
     public void addListener(@NotNull WorldListener listener) {
         synchronized (HOOKS) {
             listeners.add(listener);
+            router.add(listener);
             if (listeners.size() == 1) {
                 start();
             }
@@ -105,11 +108,17 @@ final class ModernWorldHook implements WorldHook {
     @Override
     public void removeListener(@NotNull WorldListener listener) {
         synchronized (HOOKS) {
+            router.remove(listener);
             if (listeners.remove(listener) && listeners.isEmpty()) {
                 stop();
                 HOOKS.remove(world.getUID(), this);
             }
         }
+    }
+
+    @Override
+    public boolean capturesExplosions() {
+        return true;
     }
 
     void blockChanged(int x, int y, int z) {
@@ -196,11 +205,12 @@ final class ModernWorldHook implements WorldHook {
         long tick = Bukkit.getCurrentTick();
         PendingEffect pending;
         while ((pending = effects.poll()) != null) {
-            if (deduplicator.accept(pending.effect(), pending.viewer(), tick)) {
-                pending.effect().dispatch(level, this::dispatch);
+            Object effect = pending.effect().resolve(level);
+            if (effect != null) {
+                router.route(listeners, pending.effect(), pending.viewer(), effect, tick, this::fail);
             }
         }
-        deduplicator.expire(tick);
+        router.expire(tick);
     }
 
     private void dispatch(Consumer<WorldListener> action) {
@@ -208,11 +218,15 @@ final class ModernWorldHook implements WorldHook {
             try {
                 action.accept(listener);
             } catch (Throwable t) {
-                if (!loggedError) {
-                    loggedError = true;
-                    plugin.getLogger().log(Level.WARNING, "craftreel: world listener failed", t);
-                }
+                fail(t);
             }
+        }
+    }
+
+    private void fail(Throwable t) {
+        if (!loggedError) {
+            loggedError = true;
+            plugin.getLogger().log(Level.WARNING, "craftreel: world listener failed", t);
         }
     }
 
@@ -234,7 +248,7 @@ final class ModernWorldHook implements WorldHook {
             return;
         }
         if (effect != null) {
-            effects.add(new PendingEffect(event.getUser().getUUID(), effect));
+            effects.add(new PendingEffect(player, effect));
         }
     }
 
@@ -274,6 +288,12 @@ final class ModernWorldHook implements WorldHook {
             return new CapturedEffect.LevelEvent(packet.getType(), position.getX(), position.getY(), position.getZ(),
                 packet.getData(), packet.isGlobalEvent());
         }
+        if (type == PacketType.Play.Server.EXPLOSION) {
+            WrapperPlayServerExplosion packet = new WrapperPlayServerExplosion(event);
+            Vector3d position = packet.getPosition();
+            return new CapturedEffect.Explosion(position.getX(), position.getY(), position.getZ(),
+                packet.getStrength());
+        }
         WrapperPlayServerBlockBreakAnimation packet = new WrapperPlayServerBlockBreakAnimation(event);
         Vector3i position = packet.getBlockPosition();
         return new CapturedEffect.BlockBreak(packet.getEntityId(), position.getX(), position.getY(), position.getZ(),
@@ -297,7 +317,7 @@ final class ModernWorldHook implements WorldHook {
         }
     }
 
-    private record PendingEffect(UUID viewer, CapturedEffect effect) {
+    private record PendingEffect(Player viewer, CapturedEffect effect) {
     }
 
 }

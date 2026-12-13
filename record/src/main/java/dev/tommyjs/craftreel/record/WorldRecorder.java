@@ -6,6 +6,7 @@ import dev.tommyjs.craftreel.protocol.CraftReelProtocol;
 import dev.tommyjs.craftreel.protocol.entity.EntityAnimationType;
 import dev.tommyjs.craftreel.protocol.world.Environment;
 import dev.tommyjs.craftreel.protocol.world.EnvironmentState;
+import dev.tommyjs.craftreel.protocol.world.ExplosionEvent;
 import dev.tommyjs.craftreel.protocol.world.ParticleEvent;
 import dev.tommyjs.craftreel.protocol.world.WorldBorderState;
 import dev.tommyjs.craftreel.protocol.world.WorldMeta;
@@ -101,7 +102,7 @@ public final class WorldRecorder {
             new WorldMeta(identifier, Environment.valueOf(world.getEnvironment().name()),
                 new Vec3(worldSpawn.getX(), worldSpawn.getY(), worldSpawn.getZ())));
 
-        this.worldEffect = new WorldEffect(worldEntity);
+        this.worldEffect = new WorldEffect(recording, world, worldEntity);
         this.blockRecorder = new WorldBlockRecorder(recording, world, identifier, bounds);
         blockRecorder.captureLoadedChunks();
         this.registry = new EntityCaptureRegistry(recording, identifier, bounds);
@@ -125,11 +126,14 @@ public final class WorldRecorder {
 
             @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
             public void onExplosionPrime(ExplosionPrimeEvent event) {
-                if (event.getEntity().getWorld() != world) {
+                if (event.getEntity().getWorld() != world || hook.capturesExplosions()) {
                     return;
                 }
                 Location loc = event.getEntity().getLocation();
-                worldEffect.recordExplosion(loc.getX(), loc.getY(), loc.getZ(), event.getRadius());
+                ExplosionEvent explosion = new ExplosionEvent(loc.getX(), loc.getY(), loc.getZ(), event.getRadius());
+                if (worldEffect.acceptEffect(null, explosion)) {
+                    worldEffect.recordExplosion(explosion.x(), explosion.y(), explosion.z(), explosion.strength());
+                }
             }
 
             @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -205,6 +209,24 @@ public final class WorldRecorder {
             return;
         }
         worldEffect.onWorldEvent(type, x, y, z, data);
+    }
+
+    public void recordExplosion(double x, double y, double z, float strength) {
+        if (!active || stopped) {
+            return;
+        }
+        worldEffect.recordExplosion(x, y, z, strength);
+    }
+
+    public void setCapturingEffects(boolean capturing) {
+        if (!active) {
+            return;
+        }
+        worldEffect.setCapturing(capturing);
+    }
+
+    public boolean isCapturingEffects() {
+        return active && worldEffect.isCapturing();
     }
 
     public void setBounds(int minChunkX, int minChunkZ, int maxChunkX, int maxChunkZ) {
