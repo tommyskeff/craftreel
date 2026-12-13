@@ -94,6 +94,14 @@ has just become a spectator, release it; it leaves the replay at that frame:
 worldRecorder.release(player);
 ```
 
+Each recorded entity gets a random recorded id, which the reel uses instead of
+the entity's UUID. A replay finds the entity by that id, for example through
+`ReplayPlayer.id()` or the `BaseResources.ENTITY_ID` resource. To store your
+own data about an entity, such as a player's team, key it by the recorded id:
+`EntityRecordStartEvent` gives the id when the entity starts being recorded, and
+`worldRecorder.recordedId(entity)` looks it up while the entity is recorded. An
+entity that is released and captured again gets a new id.
+
 The world recorder also captures sounds, particles, world events, block break
 progress and explosions. On 26.3 it reads them from the packets that players in
 the world receive, so an effect that a plugin sends to one player or one team is
