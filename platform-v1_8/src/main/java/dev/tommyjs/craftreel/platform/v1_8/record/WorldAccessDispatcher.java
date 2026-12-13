@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.LongAdder;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -48,6 +49,7 @@ public final class WorldAccessDispatcher implements InvocationHandler, WorldHook
 
     private final CopyOnWriteArrayList<WorldListener> listeners = new CopyOnWriteArrayList<>();
     private final Map<Method, Semantic> semantics = new HashMap<>();
+    private final LongAdder busyNanos = new LongAdder();
     private volatile boolean loggedError;
 
     public WorldAccessDispatcher(Class<?> ifaceClass) {
@@ -69,6 +71,11 @@ public final class WorldAccessDispatcher implements InvocationHandler, WorldHook
     @Override
     public void removeListener(@NotNull WorldListener listener) {
         listeners.remove(listener);
+    }
+
+    @Override
+    public long busyNanos() {
+        return busyNanos.sum();
     }
 
     private Semantic classify(Method method) {
@@ -141,17 +148,30 @@ public final class WorldAccessDispatcher implements InvocationHandler, WorldHook
         if (DEBUG) {
             LOG.info("craftreel: dispatch " + semantic + " to " + listeners.size() + " listener(s)");
         }
+        long start = System.nanoTime();
+        try {
+            dispatchAll(semantic, args);
+        } finally {
+            busyNanos.add(System.nanoTime() - start);
+        }
+        return null;
+    }
+
+    private void dispatchAll(Semantic semantic, Object[] args) {
         for (WorldListener listener : listeners) {
             try {
                 dispatch(semantic, listener, args);
             } catch (Throwable t) {
+                try {
+                    listener.onError(t);
+                } catch (Throwable ignored) {
+                }
                 if (!loggedError) {
                     loggedError = true;
                     LOG.log(Level.WARNING, "craftreel: IWorldAccess dispatch failed for " + semantic, t);
                 }
             }
         }
-        return null;
     }
 
     private void dispatch(Semantic semantic, WorldListener listener, Object[] args) throws Throwable {

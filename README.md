@@ -143,6 +143,26 @@ long frames = recording.getCurrentFrame();
 recording.stop();
 ```
 
+Errors from tick, post-tick and stop listeners, from writing a frame, from
+closing the file, and from the world recorder's block, entity and effect capture
+go to the recording's error listeners as a `RecordingError` with the stage it
+came from. Without an error listener, CraftReel logs the first error of each
+stage. `setStopOnError(true)` on the builder stops the recording at the first
+error. Your own recorders can pass their errors in with `reportError`:
+
+```java
+recording.addErrorListener(error ->
+    getLogger().log(Level.WARNING, "recording failed in " + error.stage(), error.cause()));
+```
+
+To see what a recording costs, `getTickNanos()` gives the total time spent in
+the recording's tick (listeners and frame writing), and `getTotalNanos()` adds
+the time each `WorldRecorder`'s world hook spent in its packet listener, its
+task and its block and entity callbacks. A world hook is shared by every
+recording of the same world, so each of them counts its time.
+`WorldRecorder.getEntityCount()` gives the number of entities being recorded.
+Add your own figures to the total with `addTimingSource`.
+
 ## Replaying
 
 `MinecraftReplay.builder()` builds a `MinecraftReplay` from a `.reel` reader.

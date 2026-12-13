@@ -11,8 +11,12 @@ import org.bukkit.event.Listener;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.RegisteredListener;
 import org.bukkit.plugin.SimplePluginManager;
+import org.bukkit.scheduler.BukkitScheduler;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
@@ -20,6 +24,7 @@ import java.util.logging.Logger;
 public final class TestServer {
 
     private static final Logger LOGGER = Logger.getLogger("craftreel-test");
+    private static final List<Runnable> TASKS = new ArrayList<>();
     private static Plugin plugin;
 
     private TestServer() {
@@ -34,11 +39,24 @@ public final class TestServer {
                 default -> null;
             });
             SimplePluginManager manager = new SimplePluginManager(server, new SimpleCommandMap(server));
+            BukkitScheduler scheduler = stub(BukkitScheduler.class, (name, args) -> {
+                if (name.startsWith("runTask")) {
+                    Runnable task = (Runnable) args[1];
+                    TASKS.add(task);
+                    return stub(BukkitTask.class, (method, ignored) -> switch (method) {
+                        case "getTaskId" -> TASKS.size();
+                        case "cancel" -> TASKS.remove(task);
+                        default -> null;
+                    });
+                }
+                return null;
+            });
             Bukkit.setServer(stub(Server.class, (name, args) -> switch (name) {
                 case "getLogger" -> LOGGER;
                 case "getName", "getVersion", "getBukkitVersion" -> "test";
                 case "isPrimaryThread" -> true;
                 case "getPluginManager" -> manager;
+                case "getScheduler" -> scheduler;
                 default -> null;
             }));
             plugin = stub(Plugin.class, (name, args) -> switch (name) {
@@ -49,6 +67,12 @@ public final class TestServer {
             });
         }
         return plugin;
+    }
+
+    public static void runTasks() {
+        for (Runnable task : new ArrayList<>(TASKS)) {
+            task.run();
+        }
     }
 
     public static <E extends Event> Runnable listen(HandlerList handlers, Class<E> type, Consumer<E> listener) {

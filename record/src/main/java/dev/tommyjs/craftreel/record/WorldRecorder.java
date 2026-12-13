@@ -57,6 +57,8 @@ public final class WorldRecorder {
     private WorldBorderState lastBorder;
     private int borderTicksSinceRecord;
     private boolean stopped;
+    private long hookStartNanos;
+    private long hookStopNanos = -1;
 
     public static WorldRecorder attach(MinecraftRecording recording, Identifier identifier, World world) {
         return new WorldRecorder(recording, identifier, world, ChunkBounds.unbounded(), null);
@@ -108,6 +110,8 @@ public final class WorldRecorder {
         this.registry = new EntityCaptureRegistry(recording, identifier, bounds);
 
         this.hook = MinecraftPlatform.get().record().hook(recording.getPlugin(), world);
+        this.hookStartNanos = hook.busyNanos();
+        recording.addTimingSource(this::getHookNanos);
         hook.addListener(worldEffect);
         hook.addListener(blockRecorder);
         hook.addListener(registry);
@@ -256,6 +260,21 @@ public final class WorldRecorder {
         registry.add(entity);
     }
 
+    public int getEntityCount() {
+        if (!active || stopped) {
+            return 0;
+        }
+        return registry.size();
+    }
+
+    public long getHookNanos() {
+        if (!active) {
+            return 0;
+        }
+        long now = hookStopNanos >= 0 ? hookStopNanos : hook.busyNanos();
+        return now - hookStartNanos;
+    }
+
     public World getWorld() {
         return world;
     }
@@ -321,6 +340,7 @@ public final class WorldRecorder {
             return;
         }
         stopped = true;
+        hookStopNanos = hook.busyNanos();
         hook.removeListener(worldEffect);
         hook.removeListener(blockRecorder);
         hook.removeListener(registry);

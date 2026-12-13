@@ -2,6 +2,7 @@ package dev.tommyjs.craftreel.record.entity;
 
 import dev.tommyjs.craftreel.platform.record.WorldListener;
 import dev.tommyjs.craftreel.record.MinecraftRecording;
+import dev.tommyjs.craftreel.record.RecordingError;
 import dev.tommyjs.craftreel.record.event.EntityRecordEvent;
 import dev.tommyjs.craftreel.record.world.ChunkBounds;
 import dev.tommyjs.craftreel.util.Identifier;
@@ -61,6 +62,15 @@ public final class EntityCaptureRegistry implements WorldListener {
     @Override
     public void onEntityRemove(@NotNull Entity entity) {
         release(entity);
+    }
+
+    @Override
+    public void onError(@NotNull Throwable error) {
+        recording.reportError(new RecordingError(RecordingError.Stage.WORLD, error));
+    }
+
+    public int size() {
+        return captures.size();
     }
 
     public void tickAll() {

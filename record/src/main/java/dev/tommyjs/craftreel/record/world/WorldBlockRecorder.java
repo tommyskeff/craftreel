@@ -6,9 +6,11 @@ import dev.tommyjs.craftreel.platform.record.WorldListener;
 import dev.tommyjs.craftreel.protocol.chunk.ChunkSectionBlockEntities;
 import dev.tommyjs.craftreel.protocol.chunk.ChunkSectionContent;
 import dev.tommyjs.craftreel.record.MinecraftRecording;
+import dev.tommyjs.craftreel.record.RecordingError;
 import dev.tommyjs.craftreel.util.Identifier;
 import org.bukkit.Chunk;
 import org.bukkit.World;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -29,6 +31,11 @@ public final class WorldBlockRecorder implements WorldListener {
         this.world = world;
         this.worldId = worldId;
         this.bounds = bounds;
+    }
+
+    @Override
+    public void onError(@NotNull Throwable error) {
+        recording.reportError(new RecordingError(RecordingError.Stage.WORLD, error));
     }
 
     public void captureLoadedChunks() {

@@ -6,7 +6,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 
 final class EffectRouter {
 
@@ -26,7 +26,7 @@ final class EffectRouter {
     }
 
     void route(@NotNull Iterable<WorldListener> listeners, @NotNull Object key, @NotNull Player viewer,
-               @NotNull Object effect, long tick, @NotNull Consumer<Throwable> failure) {
+               @NotNull Object effect, long tick, @NotNull BiConsumer<WorldListener, Throwable> failure) {
         for (WorldListener listener : listeners) {
             EffectDeduplicator deduplicator = deduplicators.get(listener);
             if (deduplicator == null) {
@@ -37,7 +37,7 @@ final class EffectRouter {
                     WorldListener.deliver(listener, effect);
                 }
             } catch (Throwable t) {
-                failure.accept(t);
+                failure.accept(listener, t);
             }
         }
     }

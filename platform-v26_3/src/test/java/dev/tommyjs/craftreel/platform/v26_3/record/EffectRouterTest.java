@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class EffectRouterTest {
@@ -89,7 +90,10 @@ class EffectRouterTest {
         List<Throwable> failures = new ArrayList<>();
 
         router.route(List.of(broken), new CapturedEffect.Explosion(0, 0, 0, 4f), red,
-            new ExplosionEvent(0, 0, 0, 4f), 1, failures::add);
+            new ExplosionEvent(0, 0, 0, 4f), 1, (listener, t) -> {
+                assertSame(broken, listener);
+                failures.add(t);
+            });
 
         assertEquals(1, failures.size());
         assertTrue(failures.getFirst() instanceof IllegalStateException);
@@ -113,7 +117,7 @@ class EffectRouterTest {
         return router;
     }
 
-    private void fail(Throwable t) {
+    private void fail(WorldListener listener, Throwable t) {
         throw new AssertionError(t);
     }
 
