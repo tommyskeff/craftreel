@@ -129,6 +129,12 @@ final class ModernReplayWorld implements ReplayWorld {
     }
 
     @Override
+    public int getBlock(int x, int y, int z) {
+        chunk(x >> 4, z >> 4);
+        return Block.getId(level.getBlockState(new BlockPos(x, y, z)));
+    }
+
+    @Override
     public void setBlock(int x, int y, int z, int state) {
         chunk(x >> 4, z >> 4);
         level.setBlock(new BlockPos(x, y, z), Block.stateById(state), BLOCK_FLAGS);

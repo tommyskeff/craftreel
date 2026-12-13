@@ -54,6 +54,12 @@ final class LegacyReplayWorld implements ReplayWorld {
     }
 
     @Override
+    public int getBlock(int x, int y, int z) {
+        BlockState block = world.getBlock(x, y, z);
+        return block.getId() << 4 | block.getData();
+    }
+
+    @Override
     public void setBlock(int x, int y, int z, int state) {
         world.setBlock(x, y, z, BlockState.of(state >> 4, state & 15));
     }

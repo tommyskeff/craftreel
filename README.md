@@ -209,6 +209,24 @@ replay.removeViewer(player);
 replay.close();
 ```
 
+To show a different block at a position, such as marking a capture point or
+hiding a block that only some players could see, set a block overlay on the
+world context. Each world context replays into its own server world, so the
+overlay reaches all of its viewers in the chunks and block updates the server
+sends. Recorded changes at that position, including after a seek, are kept
+behind the overlay, and removing the overlay puts the recorded block and its
+block entity back. `recordedBlock` reads the replayed block at a position, with
+or without an overlay. Block states use the format of the recording's version:
+`id << 4 | data` on 1.8 and the block state id on 26.3.
+
+```java
+WorldContext world = replay.getScene().getResourceManager()
+    .require(BaseResources.WORLD, worldId);
+world.setBlockOverlay(x, y, z, glassState);
+int recorded = world.recordedBlock(x, y, z);
+world.removeBlockOverlay(x, y, z);
+```
+
 To customise playback, swap out handlers (`removeHandlers` / `replaceHandlers` /
 `addHandler`) or reach the lower-level `reel` APIs through `setReplayScene` and
 `setReplayCursor`. The default handlers freeze world ticking, pin spectators, and
