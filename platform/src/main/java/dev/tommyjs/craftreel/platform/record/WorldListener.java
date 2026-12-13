@@ -55,4 +55,7 @@ public interface WorldListener {
     default void onExplosion(double x, double y, double z, float strength) {
     }
 
+    default void onError(@NotNull Throwable error) {
+    }
+
 }

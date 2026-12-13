@@ -19,6 +19,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WorldAccessDispatcherTest {
 
@@ -78,6 +79,47 @@ class WorldAccessDispatcherTest {
         proxy(dispatcher).a(new BlockPosition(1, 2, 3));
 
         assertEquals(List.of("1,2,3"), changes);
+    }
+
+    @Test
+    void passesListenerFailuresToTheListener() {
+        List<Throwable> errors = new ArrayList<>();
+        IllegalStateException failure = new IllegalStateException("broken");
+        WorldAccessDispatcher dispatcher = new WorldAccessDispatcher(IWorldAccess.class);
+        dispatcher.addListener(new WorldListener() {
+            @Override
+            public void onBlockChange(int x, int y, int z) {
+                throw failure;
+            }
+
+            @Override
+            public void onError(@NotNull Throwable error) {
+                errors.add(error);
+            }
+        });
+
+        proxy(dispatcher).a(new BlockPosition(0, 0, 0));
+
+        assertEquals(List.of(failure), errors);
+    }
+
+    @Test
+    void countsTimeSpentDispatching() {
+        WorldAccessDispatcher dispatcher = new WorldAccessDispatcher(IWorldAccess.class);
+        dispatcher.addListener(new WorldListener() {
+            @Override
+            public void onBlockChange(int x, int y, int z) {
+                long until = System.nanoTime() + 1_000_000;
+                while (System.nanoTime() < until) {
+                    Thread.onSpinWait();
+                }
+            }
+        });
+        assertEquals(0, dispatcher.busyNanos());
+
+        proxy(dispatcher).a(new BlockPosition(0, 0, 0));
+
+        assertTrue(dispatcher.busyNanos() >= 1_000_000, String.valueOf(dispatcher.busyNanos()));
     }
 
     private static IWorldAccess access(WorldListener listener) {

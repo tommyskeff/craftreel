@@ -53,6 +53,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 
@@ -76,6 +77,7 @@ final class ModernWorldHook implements WorldHook {
     private final Queue<BlockPos> offThreadChanges = new ConcurrentLinkedQueue<>();
     private final Queue<PendingEffect> effects = new ConcurrentLinkedQueue<>();
     private final EffectRouter router = new EffectRouter(DEDUPLICATE_TICKS);
+    private final LongAdder busyNanos = new LongAdder();
 
     private Listener bukkitListener;
     private PacketListenerCommon packetListener;
@@ -121,12 +123,17 @@ final class ModernWorldHook implements WorldHook {
         return true;
     }
 
+    @Override
+    public long busyNanos() {
+        return busyNanos.sum();
+    }
+
     void blockChanged(int x, int y, int z) {
         if (listeners.isEmpty()) {
             return;
         }
         if (Bukkit.isPrimaryThread()) {
-            dispatch(listener -> listener.onBlockChange(x, y, z));
+            timed(() -> dispatch(listener -> listener.onBlockChange(x, y, z)));
         } else {
             offThreadChanges.add(new BlockPos(x, y, z));
         }
@@ -148,14 +155,14 @@ final class ModernWorldHook implements WorldHook {
             @EventHandler(priority = EventPriority.MONITOR)
             public void onEntityAdd(EntityAddToWorldEvent event) {
                 if (event.getWorld() == world) {
-                    dispatch(listener -> listener.onEntityAdd(event.getEntity()));
+                    timed(() -> dispatch(listener -> listener.onEntityAdd(event.getEntity())));
                 }
             }
 
             @EventHandler(priority = EventPriority.MONITOR)
             public void onEntityRemove(EntityRemoveFromWorldEvent event) {
                 if (event.getWorld() == world) {
-                    dispatch(listener -> listener.onEntityRemove(event.getEntity()));
+                    timed(() -> dispatch(listener -> listener.onEntityRemove(event.getEntity())));
                 }
             }
         };
@@ -164,11 +171,11 @@ final class ModernWorldHook implements WorldHook {
         packetListener = PacketEvents.getAPI().getEventManager().registerListener(new PacketListener() {
             @Override
             public void onPacketSend(PacketSendEvent event) {
-                capture(event);
+                timed(() -> capture(event));
             }
         }, PacketListenerPriority.MONITOR);
 
-        task = Bukkit.getScheduler().runTaskTimer(plugin, this::drain, 1L, 1L);
+        task = Bukkit.getScheduler().runTaskTimer(plugin, () -> timed(this::drain), 1L, 1L);
     }
 
     private void stop() {
@@ -218,12 +225,25 @@ final class ModernWorldHook implements WorldHook {
             try {
                 action.accept(listener);
             } catch (Throwable t) {
-                fail(t);
+                fail(listener, t);
             }
         }
     }
 
-    private void fail(Throwable t) {
+    private void timed(Runnable action) {
+        long start = System.nanoTime();
+        try {
+            action.run();
+        } finally {
+            busyNanos.add(System.nanoTime() - start);
+        }
+    }
+
+    private void fail(WorldListener listener, Throwable t) {
+        try {
+            listener.onError(t);
+        } catch (Throwable ignored) {
+        }
         if (!loggedError) {
             loggedError = true;
             plugin.getLogger().log(Level.WARNING, "craftreel: world listener failed", t);

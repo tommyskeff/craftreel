@@ -8,6 +8,7 @@ import dev.tommyjs.craftreel.protocol.world.ParticleEvent;
 import dev.tommyjs.craftreel.protocol.world.SoundEvent;
 import dev.tommyjs.craftreel.protocol.world.WorldEvent;
 import dev.tommyjs.craftreel.record.MinecraftRecording;
+import dev.tommyjs.craftreel.record.RecordingError;
 import dev.tommyjs.craftreel.record.event.EffectCaptureEvent;
 import dev.tommyjs.reel.recorder.EntityRecorder;
 import org.bukkit.Bukkit;
@@ -84,6 +85,13 @@ public final class WorldEffect implements WorldListener {
     @Override
     public void onExplosion(double x, double y, double z, float strength) {
         recordExplosion(x, y, z, strength);
+    }
+
+    @Override
+    public void onError(@NotNull Throwable error) {
+        if (recording != null) {
+            recording.reportError(new RecordingError(RecordingError.Stage.WORLD, error));
+        }
     }
 
     public void recordExplosion(double x, double y, double z, float strength) {

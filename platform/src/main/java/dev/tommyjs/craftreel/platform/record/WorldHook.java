@@ -12,4 +12,8 @@ public interface WorldHook {
         return false;
     }
 
+    default long busyNanos() {
+        return 0;
+    }
+
 }

@@ -17,6 +17,7 @@ public class MinecraftRecordingBuilder {
     private ReelRecorder recorder;
     private Consumer<ReelRecorderBuilder> recorderConfig;
     private Consumer<ReelWriterBuilder> writerConfig;
+    private boolean stopOnError;
 
     public MinecraftRecordingBuilder setPlugin(Plugin plugin) {
         this.plugin = plugin;
@@ -43,6 +44,11 @@ public class MinecraftRecordingBuilder {
         return this;
     }
 
+    public MinecraftRecordingBuilder setStopOnError(boolean stopOnError) {
+        this.stopOnError = stopOnError;
+        return this;
+    }
+
     public MinecraftRecording build() {
         Objects.requireNonNull(plugin, "plugin must be set");
 
@@ -65,7 +71,7 @@ public class MinecraftRecordingBuilder {
             recorder = recorderBuilder.build();
         }
 
-        return new MinecraftRecordingImpl(plugin, recorder);
+        return new MinecraftRecordingImpl(plugin, recorder, stopOnError);
     }
 
 }

@@ -5,6 +5,7 @@ import dev.tommyjs.craftreel.protocol.CraftReelProtocol;
 import dev.tommyjs.craftreel.protocol.world.ExplosionEvent;
 import dev.tommyjs.craftreel.protocol.world.SoundEvent;
 import dev.tommyjs.craftreel.record.MinecraftRecording;
+import dev.tommyjs.craftreel.record.RecordingError;
 import dev.tommyjs.craftreel.record.TestReel;
 import dev.tommyjs.craftreel.record.TestServer;
 import dev.tommyjs.craftreel.record.event.EffectCaptureEvent;
@@ -53,6 +54,22 @@ class WorldEffectTest {
 
         assertFalse(effect.isCapturing());
         assertFalse(effect.acceptEffect(null, new ExplosionEvent(0, 0, 0, 1f)));
+    }
+
+    @Test
+    void reportsListenerErrorsToTheRecording() {
+        List<RecordingError> errors = new ArrayList<>();
+        MinecraftRecording recording = TestServer.stub(MinecraftRecording.class, (method, args) -> {
+            if (method.equals("reportError")) {
+                errors.add((RecordingError) args[0]);
+            }
+            return null;
+        });
+        IllegalStateException failure = new IllegalStateException("broken");
+
+        new WorldEffect(recording, TestServer.world("arena"), null).onError(failure);
+
+        assertEquals(List.of(new RecordingError(RecordingError.Stage.WORLD, failure)), errors);
     }
 
     @Test
