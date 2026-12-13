@@ -5,6 +5,7 @@ import dev.tommyjs.craftreel.protocol.CraftReelProtocol;
 import dev.tommyjs.craftreel.protocol.chat.ChatLine;
 import dev.tommyjs.craftreel.protocol.text.TextContext;
 import dev.tommyjs.craftreel.protocol.title.Title;
+import dev.tommyjs.craftreel.protocol.title.TitleUpdate;
 import dev.tommyjs.reel.recorder.EntityRecorder;
 import net.kyori.adventure.text.Component;
 
@@ -38,6 +39,26 @@ public final class TextRecorder {
 
     public void recordTitle(Component title, Component subtitle, int fadeIn, int stay, int fadeOut) {
         recorder.recordEvent(CraftReelProtocol.Tracks.TITLE, new Title(title, subtitle, fadeIn, stay, fadeOut));
+    }
+
+    public void recordTitle(Component title) {
+        recorder.recordEvent(CraftReelProtocol.Tracks.TITLE_UPDATE, new TitleUpdate.Text(title));
+    }
+
+    public void recordSubtitle(Component subtitle) {
+        recorder.recordEvent(CraftReelProtocol.Tracks.TITLE_UPDATE, new TitleUpdate.Subtitle(subtitle));
+    }
+
+    public void recordTitleTimes(int fadeIn, int stay, int fadeOut) {
+        recorder.recordEvent(CraftReelProtocol.Tracks.TITLE_UPDATE, new TitleUpdate.Times(fadeIn, stay, fadeOut));
+    }
+
+    public void recordClearTitle() {
+        recorder.recordEvent(CraftReelProtocol.Tracks.TITLE_UPDATE, new TitleUpdate.Clear(false));
+    }
+
+    public void recordResetTitle() {
+        recorder.recordEvent(CraftReelProtocol.Tracks.TITLE_UPDATE, new TitleUpdate.Clear(true));
     }
 
     @Deprecated
