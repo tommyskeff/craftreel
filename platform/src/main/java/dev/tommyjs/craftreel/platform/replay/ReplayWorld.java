@@ -13,6 +13,8 @@ public interface ReplayWorld {
 
     void setSection(int chunkX, int sectionY, int chunkZ, int @NotNull [] states);
 
+    int getBlock(int x, int y, int z);
+
     void setBlock(int x, int y, int z, int state);
 
     void setBlockEntity(int x, int y, int z, byte @NotNull [] nbt);

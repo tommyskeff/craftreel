@@ -23,6 +23,7 @@ import org.bukkit.WorldBorder;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.UUID;
@@ -32,7 +33,7 @@ public final class WorldActor extends AbstractActor implements WorldContext {
     private static final double MILLIS_PER_SECOND = 1000.0;
 
     private Identifier id;
-    private ReplayWorld world;
+    private BlockOverlayWorld world;
     private Location spawn;
 
     public static final int RECORDED_ID_LIMIT = 1 << 29;
@@ -47,8 +48,8 @@ public final class WorldActor extends AbstractActor implements WorldContext {
             scene.getResourceManager().require(BaseResources.RECORDING, RecordingVersionHandler.KEY);
             id = meta.id();
             ReplayPlatform platform = MinecraftPlatform.get().replay();
-            world = platform.createWorld(JavaPlugin.getProvidingPlugin(WorldActor.class),
-                World.Environment.valueOf(meta.environment().name()));
+            world = new BlockOverlayWorld(platform.createWorld(JavaPlugin.getProvidingPlugin(WorldActor.class),
+                World.Environment.valueOf(meta.environment().name())));
             spawn = new Location(world.bukkitWorld(),
                 meta.spawnLocation().getX(), meta.spawnLocation().getY(), meta.spawnLocation().getZ());
 
@@ -156,6 +157,31 @@ public final class WorldActor extends AbstractActor implements WorldContext {
     @Override
     public @NotNull Location spawn() {
         return spawn;
+    }
+
+    @Override
+    public int recordedBlock(int x, int y, int z) {
+        return world.recordedBlock(x, y, z);
+    }
+
+    @Override
+    public void setBlockOverlay(int x, int y, int z, int state) {
+        world.setOverlay(x, y, z, state);
+    }
+
+    @Override
+    public void removeBlockOverlay(int x, int y, int z) {
+        world.removeOverlay(x, y, z);
+    }
+
+    @Override
+    public void clearBlockOverlays() {
+        world.clearOverlays();
+    }
+
+    @Override
+    public @Nullable Integer blockOverlay(int x, int y, int z) {
+        return world.overlayAt(x, y, z);
     }
 
     @Override
