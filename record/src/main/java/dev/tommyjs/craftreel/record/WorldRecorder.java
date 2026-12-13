@@ -37,6 +37,8 @@ import org.bukkit.event.world.WorldUnloadEvent;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.UUID;
+
 public final class WorldRecorder {
 
     private static final int BORDER_RESYNC_TICKS = 20;
@@ -258,6 +260,14 @@ public final class WorldRecorder {
             return;
         }
         registry.add(entity);
+    }
+
+    public @Nullable UUID recordedId(Entity entity) {
+        if (!active || stopped) {
+            return null;
+        }
+        EntityCapture capture = registry.byEntity(entity);
+        return capture == null ? null : capture.id();
     }
 
     public int getEntityCount() {

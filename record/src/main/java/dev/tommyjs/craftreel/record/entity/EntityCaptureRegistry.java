@@ -4,6 +4,7 @@ import dev.tommyjs.craftreel.platform.record.WorldListener;
 import dev.tommyjs.craftreel.record.MinecraftRecording;
 import dev.tommyjs.craftreel.record.RecordingError;
 import dev.tommyjs.craftreel.record.event.EntityRecordEvent;
+import dev.tommyjs.craftreel.record.event.EntityRecordStartEvent;
 import dev.tommyjs.craftreel.record.world.ChunkBounds;
 import dev.tommyjs.craftreel.util.Identifier;
 import org.bukkit.Bukkit;
@@ -44,6 +45,7 @@ public final class EntityCaptureRegistry implements WorldListener {
         EntityCapture capture = new EntityCapture(recording, entity, worldId);
         if (capture.isActive()) {
             captures.put(entity.getUniqueId(), capture);
+            Bukkit.getPluginManager().callEvent(new EntityRecordStartEvent(recording, entity, capture.id()));
         }
     }
 
