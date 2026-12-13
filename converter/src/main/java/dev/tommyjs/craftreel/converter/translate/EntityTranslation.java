@@ -4,6 +4,11 @@ import dev.tommyjs.craftreel.converter.TrackTranslator;
 import dev.tommyjs.craftreel.converter.TranslationScope;
 import dev.tommyjs.craftreel.converter.MinecraftVersion;
 import dev.tommyjs.craftreel.protocol.CraftReelProtocol;
+import dev.tommyjs.craftreel.protocol.block.BlockOverlayChange;
+import dev.tommyjs.craftreel.protocol.block.BlockOverlays;
+import dev.tommyjs.craftreel.protocol.entity.EntityAppearance;
+import dev.tommyjs.craftreel.protocol.item.ItemStack;
+import dev.tommyjs.craftreel.protocol.viewer.ViewerSound;
 import dev.tommyjs.craftreel.protocol.world.ParticleEvent;
 import dev.tommyjs.craftreel.protocol.world.SoundEvent;
 import dev.tommyjs.craftreel.protocol.world.WorldBorderState;
@@ -16,7 +21,10 @@ import dev.tommyjs.reel.track.TrackHandle;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.OptionalInt;
 
 public class EntityTranslation {
 
@@ -85,7 +93,7 @@ public class EntityTranslation {
         }
         switch (step) {
             case TrackUpdate.Snapshot<S, D> snapshot -> target().recordState(track, convertState(track, snapshot.state()));
-            case TrackUpdate.Delta<S, D> delta -> target().recordDelta(track, delta.delta());
+            case TrackUpdate.Delta<S, D> delta -> target().recordDelta(track, convertDelta(track, delta.delta()));
             case TrackUpdate.Event<S, D> event -> {
                 D converted = convertEvent(track, event.event());
                 if (converted != null) {
@@ -129,7 +137,40 @@ public class EntityTranslation {
                 target.clampBorderDiameter(border.diameter()), target.clampBorderDiameter(border.targetDiameter()),
                 border.remainingMillis(), border.warningBlocks(), border.warningSeconds());
         }
+        if (track.equals(CraftReelProtocol.Tracks.ENTITY_APPEARANCE)) {
+            return (S) convertAppearance((EntityAppearance) state);
+        }
+        if (track.equals(CraftReelProtocol.Tracks.BLOCK_OVERLAYS)) {
+            Map<Long, Integer> blocks = new HashMap<>();
+            ((BlockOverlays) state).blocks().forEach((position, block) -> blocks.put(position, convertBlock(block)));
+            return (S) new BlockOverlays(blocks);
+        }
         return state;
+    }
+
+    @SuppressWarnings("unchecked")
+    private <D> D convertDelta(TrackHandle<?, D> track, D delta) {
+        if (track.equals(CraftReelProtocol.Tracks.BLOCK_OVERLAYS)) {
+            BlockOverlayChange change = (BlockOverlayChange) delta;
+            return (D) new BlockOverlayChange(change.position(), convertBlock(change.previous()),
+                convertBlock(change.next()));
+        }
+        return delta;
+    }
+
+    private EntityAppearance convertAppearance(EntityAppearance appearance) {
+        Map<Integer, ItemStack> equipment = new HashMap<>();
+        appearance.equipment().forEach((slot, item) -> equipment.put(slot, context.converter().item(item)));
+        return new EntityAppearance(appearance.glowing(), appearance.invisible(), appearance.name(),
+            appearance.nameVisible(), equipment);
+    }
+
+    private int convertBlock(int state) {
+        return context.converter().blockState(state, null);
+    }
+
+    private OptionalInt convertBlock(OptionalInt state) {
+        return state.isPresent() ? OptionalInt.of(convertBlock(state.getAsInt())) : OptionalInt.empty();
     }
 
     @SuppressWarnings("unchecked")
@@ -142,6 +183,13 @@ public class EntityTranslation {
         }
         if (track.equals(CraftReelProtocol.Tracks.WORLD_EVENT)) {
             return (D) context.converter().worldEvent((WorldEvent) event);
+        }
+        if (track.equals(CraftReelProtocol.Tracks.VIEWER_SOUND)) {
+            ViewerSound sound = (ViewerSound) event;
+            SoundEvent converted = context.converter().sound(new SoundEvent(sound.sound(), 0, 0, 0, sound.volume(),
+                sound.pitch()));
+            return converted == null ? null
+                : (D) new ViewerSound(converted.sound(), converted.volume(), converted.pitch());
         }
         return event;
     }

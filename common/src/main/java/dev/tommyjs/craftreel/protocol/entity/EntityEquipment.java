@@ -14,6 +14,8 @@ public final class EntityEquipment {
     public static final int BOOTS = 3;
     public static final int MAIN_HAND = 4;
     public static final int OFF_HAND = 5;
+    public static final int BODY = 6;
+    public static final int SADDLE = 7;
 
     private final Map<Integer, ItemStack> items;
 

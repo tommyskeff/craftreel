@@ -151,6 +151,54 @@ with `recordClearTitle()` and `recordResetTitle()`. The replay sends each part
 to viewers as it was recorded. These parts use their own track, so CraftReel
 0.10.2 and earlier skip them when they play a newer reel.
 
+Some things a plugin shows only to the players watching a game, rather than in
+the world. `ViewerRecorder` records them for whoever watches the replay: the
+boss bar, action bars, a time of day and world border set only for viewers, and
+sounds played at the viewer. Record the state as it changes, and the replay
+shows it to every viewer:
+
+```java
+ViewerRecorder viewer = ViewerRecorder.attachDefault(recording);
+viewer.recordBossBar(BossBarState.shown(Component.text("Round 2"), 0.5f, BossBar.Color.RED));
+viewer.recordActionBar(Component.text("+1 kill", NamedTextColor.GOLD));
+viewer.recordEnvironment(ViewerEnvironment.NONE.withTime(OptionalLong.of(18000)));
+viewer.recordSound("minecraft:entity.player.levelup", 1, 1);
+```
+
+To mark a moment, such as the start of a round, record a marker with a name and
+optional JSON data. Each marker keeps the frame it was recorded at:
+
+```java
+MarkerRecorder.attachDefault(recording).recordMarker("round_start", Optional.of("{\"round\":2}"));
+```
+
+To change how a recorded entity looks in the replay, such as a name or glow a
+plugin showed only to spectators, record an `EntityAppearance` for its recorded
+id. The replay layers it over the entity as an `EntityOverride` (see
+[Replaying](#replaying)). Recording `EntityAppearance.NONE` removes it.
+`EntityAppearanceRecorder.item` turns a Bukkit item into the recording's format:
+
+```java
+EntityAppearanceRecorder appearances = EntityAppearanceRecorder.attachDefault(recording);
+appearances.recordAppearance(recordedId, EntityAppearance.NONE
+    .withGlowing(Optional.of(true))
+    .withName(Optional.of(Component.text("Red team", NamedTextColor.RED)))
+    .withEquipment(EntityEquipment.HELMET, Optional.of(EntityAppearanceRecorder.item(redHelmet))));
+```
+
+To record blocks a plugin showed in place of the real ones, attach a
+`BlockOverlayRecorder` for the world. Block states use the recording's version
+format, like `WorldContext.setBlockOverlay`:
+
+```java
+BlockOverlayRecorder overlays = BlockOverlayRecorder.attach(recording, worldId);
+overlays.setBlock(x, y, z, glassState);
+overlays.removeBlock(x, y, z);
+```
+
+These use their own tracks, so CraftReel 0.10.3 and earlier skip them when they
+play a newer reel.
+
 When you're finished, `stop()` flushes and closes the file. `getCurrentFrame()`
 reports how many frames were written.
 
@@ -257,6 +305,18 @@ overrides.clear(recordedId);
 metadata value, and `withCustomName` and `withCustomNameVisible` use the server
 version's format.
 
+The default handlers show what `ViewerRecorder`, `EntityAppearanceRecorder` and
+`BlockOverlayRecorder` recorded, and post a chat line to viewers at each marker.
+To use markers in your own code, `ReplayMarkers` lists the markers playback has
+passed and tells listeners when playback reaches one. `ReplayMarkers.read` lists
+every marker in a file, for example to build a timeline before playback starts:
+
+```java
+ReplayMarkers markers = ReplayMarkers.of(replay);
+markers.addListener(marker -> getLogger().info("Reached " + marker.name() + " at frame " + marker.frame()));
+List<Marker> all = ReplayMarkers.read(file.toPath());
+```
+
 ## Converting recordings
 
 `reel-convert` converts a recording between 1.8 and 26.3, and upgrades
@@ -292,8 +352,9 @@ tracks, defined in
 the recording's protocol version, world metadata and environment, chunk-section
 content (the recorded version's block state ids), per-entity pose / metadata /
 equipment / animations / velocity / potion effects, plus world events (sound,
-particle, explosion, block break) and the text layers (chat, title, sidebar, tab
-header). Items, block entities and entity metadata are stored in the recorded
+particle, explosion, block break), the text layers (chat, title, sidebar, tab
+header), what viewers see on top of the world (boss bar, action bar, viewer time,
+border and sounds), markers, entity appearances and block overlays. Items, block entities and entity metadata are stored in the recorded
 version's own format.
 
 Everything that differs between Minecraft versions sits behind the interfaces in
