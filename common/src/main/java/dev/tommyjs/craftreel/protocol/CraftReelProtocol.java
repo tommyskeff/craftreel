@@ -80,6 +80,9 @@ import dev.tommyjs.craftreel.protocol.text.TextContextModel;
 import dev.tommyjs.craftreel.protocol.title.Title;
 import dev.tommyjs.craftreel.protocol.title.TitleCodec;
 import dev.tommyjs.craftreel.protocol.title.TitleModel;
+import dev.tommyjs.craftreel.protocol.title.TitleUpdate;
+import dev.tommyjs.craftreel.protocol.title.TitleUpdateCodec;
+import dev.tommyjs.craftreel.protocol.title.TitleUpdateModel;
 import dev.tommyjs.craftreel.protocol.world.EnvironmentState;
 import dev.tommyjs.craftreel.protocol.world.EnvironmentStateCodec;
 import dev.tommyjs.craftreel.protocol.world.EnvironmentStateModel;
@@ -268,6 +271,9 @@ public final class CraftReelProtocol {
         public static final TrackHandle<Void, Title> TITLE =
             TrackHandle.of(track("title"), Void.class, Title.class);
 
+        public static final TrackHandle<Void, TitleUpdate> TITLE_UPDATE =
+            TrackHandle.of(track("title_update"), Void.class, TitleUpdate.class);
+
         private Tracks() {
         }
 
@@ -328,7 +334,8 @@ public final class CraftReelProtocol {
             .register(Tracks.WORLD_EVENT, new WorldEventModel(), new WorldEventCodec())
             .register(Tracks.BLOCK_BREAK, new BlockBreakProgressModel(), new BlockBreakProgressCodec())
             .register(Tracks.CHAT_MESSAGE, new ChatLineModel(), new ChatLineCodec())
-            .register(Tracks.TITLE, new TitleModel(), new TitleCodec());
+            .register(Tracks.TITLE, new TitleModel(), new TitleCodec())
+            .register(Tracks.TITLE_UPDATE, new TitleUpdateModel(), new TitleUpdateCodec());
     }
 
 }

@@ -106,6 +106,14 @@ SidebarRecorder.attachDefault(recording).recordSidebar(lines);
 TabHeaderRecorder.attachDefault(recording).recordHeader(header, footer);
 ```
 
+Minecraft sends a title's text, subtitle and times as separate packets, and a
+plugin often changes only one of them. Record each part on its own with
+`recordTitle(title)`, `recordSubtitle(subtitle)` and
+`recordTitleTimes(fadeIn, stay, fadeOut)`, and record a cleared or reset title
+with `recordClearTitle()` and `recordResetTitle()`. The replay sends each part
+to viewers as it was recorded. These parts use their own track, so CraftReel
+0.10.2 and earlier skip them when they play a newer reel.
+
 When you're finished, `stop()` flushes and closes the file. `getCurrentFrame()`
 reports how many frames were written.
 
