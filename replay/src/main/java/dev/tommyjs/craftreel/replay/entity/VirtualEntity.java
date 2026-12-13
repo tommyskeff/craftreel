@@ -23,6 +23,10 @@ public interface VirtualEntity {
 
     void setEquipment(@NotNull List<Equipment> equipment);
 
+    void setOverride(@NotNull EntityOverride override);
+
+    @NotNull EntityOverride override();
+
     void animate(@NotNull EntityAnimationType type);
 
     void sendStatus(byte status);

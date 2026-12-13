@@ -6,7 +6,9 @@ import com.github.retrooper.packetevents.protocol.component.builtin.item.ItemSwi
 import com.github.retrooper.packetevents.protocol.entity.data.EntityData;
 import com.github.retrooper.packetevents.protocol.entity.type.EntityType;
 import com.github.retrooper.packetevents.protocol.entity.type.EntityTypes;
+import com.github.retrooper.packetevents.protocol.item.ItemStack;
 import com.github.retrooper.packetevents.protocol.player.Equipment;
+import com.github.retrooper.packetevents.protocol.player.EquipmentSlot;
 import com.github.retrooper.packetevents.protocol.player.InteractionHand;
 import com.github.retrooper.packetevents.protocol.world.Location;
 import com.github.retrooper.packetevents.util.Vector3d;
@@ -30,6 +32,7 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -87,6 +90,8 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
     private @Nullable EntityVelocity velocity;
     private List<EntityData<?>> metadata;
     private List<Equipment> equipment;
+    private EntityOverride override = EntityOverride.NONE;
+    private final List<Equipment> clearedEquipment = new ArrayList<>();
     private @Nullable Integer vehicleId;
     private @Nullable Integer previousVehicleId;
     private boolean present;
@@ -99,6 +104,7 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
     private boolean metadataDirty;
     private boolean equipmentDirty;
     private boolean attachDirty;
+    private boolean overrideResetDirty;
 
     private boolean established;
     private long encX, encY, encZ;
@@ -248,6 +254,47 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
         try {
             this.equipment = equipment;
             this.equipmentDirty = true;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    @Override
+    public void setOverride(@NotNull EntityOverride override) {
+        lock.lock();
+        try {
+            EntityOverride previous = this.override;
+            this.override = override;
+            Set<Integer> recorded = new HashSet<>();
+            for (EntityData<?> data : metadata) {
+                recorded.add(data.getIndex());
+            }
+            for (int index : previous.metadataIndices()) {
+                if (!recorded.contains(index) && !override.metadataIndices().contains(index)) {
+                    overrideResetDirty = true;
+                }
+            }
+            Set<EquipmentSlot> recordedSlots = new HashSet<>();
+            for (Equipment slot : equipment) {
+                recordedSlots.add(slot.getSlot());
+            }
+            for (EquipmentSlot slot : previous.equipment().keySet()) {
+                if (!recordedSlots.contains(slot) && !override.equipment().containsKey(slot)) {
+                    clearedEquipment.add(new Equipment(slot, ItemStack.EMPTY));
+                }
+            }
+            this.metadataDirty = true;
+            this.equipmentDirty = true;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    @Override
+    public @NotNull EntityOverride override() {
+        lock.lock();
+        try {
+            return override;
         } finally {
             lock.unlock();
         }
@@ -442,13 +489,24 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
         if (frozen && !wasFrozen) {
             broadcast(new WrapperPlayServerEntityVelocity(entityId, new Vector3d()));
         }
+        if (overrideResetDirty) {
+            forEachViewer(player -> {
+                sendDestroy(player);
+                showFor(player);
+            });
+            established = false;
+        }
         if (positionDirty) {
             flushPosition();
         }
-        if (metadataDirty && !metadata.isEmpty()) {
-            broadcast(new WrapperPlayServerEntityMetadata(entityId, metadata));
+        List<EntityData<?>> sentMetadata = sentMetadata();
+        if (metadataDirty && !sentMetadata.isEmpty()) {
+            broadcast(new WrapperPlayServerEntityMetadata(entityId, sentMetadata));
         }
         if (equipmentDirty) {
+            for (Equipment slot : clearedEquipment) {
+                broadcast(new WrapperPlayServerEntityEquipment(entityId, List.of(slot)));
+            }
             forEachViewer(this::sendEquipment);
         }
         Vector3d pendingVelocity = velocity().pending(frozen);
@@ -485,6 +543,8 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
         velocity().endTick();
         attachDirty = false;
         respawnDirty = false;
+        overrideResetDirty = false;
+        clearedEquipment.clear();
         wasFrozen = frozen;
     }
 
@@ -587,8 +647,9 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
 
     private void showFor(@NotNull Player player) {
         sendSpawn(player);
-        if (!metadata.isEmpty()) {
-            send(player, new WrapperPlayServerEntityMetadata(entityId, metadata));
+        List<EntityData<?>> sentMetadata = sentMetadata();
+        if (!sentMetadata.isEmpty()) {
+            send(player, new WrapperPlayServerEntityMetadata(entityId, sentMetadata));
         }
         sendEquipment(player);
         send(player, new WrapperPlayServerEntityHeadLook(entityId, pose.headYaw()));
@@ -665,8 +726,9 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
         Location at = established ? encodedLocation(fromAngle(encYaw), fromAngle(encPitch)) : location();
         send(player, EntityPositionPackets.absolute(serverVersion(), entityId, at));
         send(player, new WrapperPlayServerEntityHeadLook(entityId, established ? fromAngle(encHead) : pose.headYaw()));
-        if (!metadata.isEmpty()) {
-            send(player, new WrapperPlayServerEntityMetadata(entityId, metadata));
+        List<EntityData<?>> sentMetadata = sentMetadata();
+        if (!sentMetadata.isEmpty()) {
+            send(player, new WrapperPlayServerEntityMetadata(entityId, sentMetadata));
         }
         sendEquipment(player);
         if (vehicleId != null) {
@@ -713,8 +775,12 @@ abstract class AbstractVirtualEntity implements VirtualEntity {
         return MinecraftPlatform.get().replay().isChunkSent(player, chunkX, chunkZ);
     }
 
+    private @NotNull List<EntityData<?>> sentMetadata() {
+        return override.applyMetadata(metadata);
+    }
+
     private void sendEquipment(@NotNull Player player) {
-        for (Equipment slot : equipment) {
+        for (Equipment slot : override.applyEquipment(equipment)) {
             send(player, new WrapperPlayServerEntityEquipment(entityId, List.of(slot)));
         }
     }

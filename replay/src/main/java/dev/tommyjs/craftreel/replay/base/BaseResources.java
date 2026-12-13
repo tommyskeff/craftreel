@@ -29,6 +29,8 @@ public final class BaseResources {
     public static final SceneResourceKey<Identifier, ViewerContext> TITLE = SceneResourceKey.of("title");
     public static final SceneResourceKey<Identifier, Viewable> EFFECTS = SceneResourceKey.of("effects");
     public static final SceneResourceKey<String, SpectatorRegistry> SPECTATORS = SceneResourceKey.of("spectators");
+    public static final SceneResourceKey<String, EntityOverrides> ENTITY_OVERRIDES =
+        SceneResourceKey.of("entity_overrides");
 
     private BaseResources() {
     }
