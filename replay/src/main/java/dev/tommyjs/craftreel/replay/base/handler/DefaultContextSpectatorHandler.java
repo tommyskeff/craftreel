@@ -33,7 +33,9 @@ public class DefaultContextSpectatorHandler extends ReplayHandler {
         new Default(BaseResources.SCOREBOARD, CraftReelProtocol.Defaults.SCOREBOARD),
         new Default(BaseResources.TEAM, CraftReelProtocol.Defaults.TEAM),
         new Default(BaseResources.CHAT, CraftReelProtocol.Defaults.TEXT),
-        new Default(BaseResources.TITLE, CraftReelProtocol.Defaults.TEXT));
+        new Default(BaseResources.TITLE, CraftReelProtocol.Defaults.TEXT),
+        new Default(BaseResources.VIEWER, CraftReelProtocol.Defaults.VIEWER),
+        new Default(BaseResources.MARKERS, CraftReelProtocol.Defaults.MARKERS));
 
     private final Map<UUID, Set<Default>> pending = new ConcurrentHashMap<>();
 
